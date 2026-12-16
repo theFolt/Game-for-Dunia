@@ -1,0 +1,151 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1_gm"]
+[ext_resource type="Script" path="res://scripts/environment/infinite_highway.gd" id="2_hwy"]
+[ext_resource type="PackedScene" path="res://scenes/environment/highway_segment.tscn" id="3_seg"]
+[ext_resource type="PackedScene" path="res://scenes/player/squad.tscn" id="4_squad"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.12, 0.19, 0.32, 1)
+sky_horizon_color = Color(0.36, 0.45, 0.56, 1)
+ground_bottom_color = Color(0.11, 0.14, 0.2, 1)
+ground_horizon_color = Color(0.32, 0.4, 0.5, 1)
+
+[sub_resource type="Sky" id="Sky_env"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_env")
+ambient_light_source = 3
+ambient_light_energy = 0.7
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.34, 0.42, 0.53, 1)
+fog_density = 0.0085
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.08, 0.11, 0.16, 0.72)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_gm")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, -0.37007, 0.289017, 0, 0.615661, 0.788011, -0.469472, -0.695772, 0.543597, 0, 18, 6)
+light_energy = 1.15
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.788011, 0.615661, 0, -0.615661, 0.788011, 0, 12, 11.5)
+keep_aspect = 0
+fov = 62.0
+far = 260.0
+
+[node name="InfiniteHighway" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2_hwy")
+segment_scene = ExtResource("3_seg")
+
+[node name="Squad" parent="." instance=ExtResource("4_squad")]
+unique_name_in_owner = true
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TopPanel" type="PanelContainer" parent="HUD"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 152.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/TopPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatsLabel" type="Label" parent="HUD/TopPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Żołnierze: 6   |   Dystans: 0 m   |   FPS: 60"
+horizontal_alignment = 1
+
+[node name="LaneLabel" type="Label" parent="HUD/TopPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.65, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 26
+text = "Pas: ŚRODKOWY (Zasoby)"
+horizontal_alignment = 1
+
+[node name="ControlsHint" type="Label" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -170.0
+offset_right = -24.0
+offset_bottom = -126.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.85, 0.9, 0.96, 0.85)
+theme_override_font_sizes/font_size = 24
+text = "Przesuwaj palcem / myszą lub A/D — test formacji: Q / E"
+horizontal_alignment = 1
+
+[node name="DebugBar" type="HBoxContainer" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 32.0
+offset_top = -112.0
+offset_right = -32.0
+offset_bottom = -32.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="BtnMinus" type="Button" parent="HUD/DebugBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 32
+text = "-1"
+
+[node name="BtnPlus" type="Button" parent="HUD/DebugBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 32
+text = "+1"
+
+[node name="BtnPlus5" type="Button" parent="HUD/DebugBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 32
+text = "+5"
+
+[node name="BtnReset" type="Button" parent="HUD/DebugBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "Reset (6)"
+
+[connection signal="pressed" from="HUD/DebugBar/BtnMinus" to="." method="_on_btn_minus_pressed"]
+[connection signal="pressed" from="HUD/DebugBar/BtnPlus" to="." method="_on_btn_plus_pressed"]
+[connection signal="pressed" from="HUD/DebugBar/BtnPlus5" to="." method="_on_btn_plus5_pressed"]
+[connection signal="pressed" from="HUD/DebugBar/BtnReset" to="." method="_on_btn_reset_pressed"]

@@ -1,0 +1,13 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/squad_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://scripts/player/squad_formation.gd" id="2_form"]
+[ext_resource type="PackedScene" path="res://scenes/player/soldier.tscn" id="3_soldier"]
+
+[node name="Squad" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="Formation" type="Node3D" parent="."]
+script = ExtResource("2_form")
+soldier_scene = ExtResource("3_soldier")
+starting_soldiers = 6
