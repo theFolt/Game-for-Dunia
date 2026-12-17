@@ -1,18 +1,20 @@
 class_name SaveManager
 extends Node
-## Persistent JSON progression & settings storage (user://save_data.json).
-##
-## Tracks total gold, infinite unlocked level number, permanent meta-upgrades,
-## and player settings (mute, SFX volume, camera shake, drag sensitivity).
+## Persistent JSON progression, missions, and settings storage (user://save_data.json).
 
 signal data_changed
 
 const SAVE_PATH: String = "user://save_data.json"
+const ENDLESS_UNLOCK_LEVEL: int = 6 # Unlocks after clearing Level 5
 
 # Progression
 var total_gold: int = 0
 var unlocked_level: int = 1
 var selected_level: int = 1
+var best_endless_kills: int = 0
+var best_endless_distance: int = 0
+var missions_completed_total: int = 0
+var active_missions: Array = []
 
 # Permanent upgrades
 var upgrade_start_squad: int = 0
@@ -22,12 +24,19 @@ var upgrade_gold_value: int = 0
 # Player settings
 var is_muted: bool = false
 var sfx_volume: float = 0.85
+var music_volume: float = 0.55
 var camera_shake_enabled: bool = true
+var haptics_enabled: bool = true
+var show_fps: bool = false
 var drag_sensitivity: float = 1.35
 
 
 func _ready() -> void:
 	load_data()
+
+
+func is_endless_unlocked() -> bool:
+	return unlocked_level >= ENDLESS_UNLOCK_LEVEL
 
 
 func get_starting_soldiers() -> int:
@@ -60,6 +69,10 @@ func get_upgrade_cost(upgrade_key: String) -> int:
 
 func can_afford_upgrade(upgrade_key: String) -> bool:
 	return total_gold >= get_upgrade_cost(upgrade_key)
+
+
+func has_affordable_upgrade() -> bool:
+	return can_afford_upgrade("start_squad") or can_afford_upgrade("damage") or can_afford_upgrade("gold_value")
 
 
 func buy_upgrade(upgrade_key: String) -> bool:
@@ -98,10 +111,21 @@ func record_level_victory(level_number: int) -> void:
 	data_changed.emit()
 
 
+func record_endless_result(kills: int, distance_m: int) -> void:
+	best_endless_kills = maxi(best_endless_kills, kills)
+	best_endless_distance = maxi(best_endless_distance, distance_m)
+	save_data()
+	data_changed.emit()
+
+
 func reset_progress() -> void:
 	total_gold = 0
 	unlocked_level = 1
 	selected_level = 1
+	best_endless_kills = 0
+	best_endless_distance = 0
+	missions_completed_total = 0
+	active_missions.clear()
 	upgrade_start_squad = 0
 	upgrade_damage = 0
 	upgrade_gold_value = 0
@@ -114,12 +138,19 @@ func save_data() -> void:
 		"total_gold": total_gold,
 		"unlocked_level": unlocked_level,
 		"selected_level": selected_level,
+		"best_endless_kills": best_endless_kills,
+		"best_endless_distance": best_endless_distance,
+		"missions_completed_total": missions_completed_total,
+		"active_missions": active_missions,
 		"upgrade_start_squad": upgrade_start_squad,
 		"upgrade_damage": upgrade_damage,
 		"upgrade_gold_value": upgrade_gold_value,
 		"is_muted": is_muted,
 		"sfx_volume": sfx_volume,
+		"music_volume": music_volume,
 		"camera_shake_enabled": camera_shake_enabled,
+		"haptics_enabled": haptics_enabled,
+		"show_fps": show_fps,
 		"drag_sensitivity": drag_sensitivity,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
@@ -143,11 +174,20 @@ func load_data() -> void:
 	total_gold = maxi(0, int(d.get("total_gold", 0)))
 	unlocked_level = maxi(1, int(d.get("unlocked_level", 1)))
 	selected_level = clampi(int(d.get("selected_level", 1)), 1, unlocked_level)
+	best_endless_kills = maxi(0, int(d.get("best_endless_kills", 0)))
+	best_endless_distance = maxi(0, int(d.get("best_endless_distance", 0)))
+	missions_completed_total = maxi(0, int(d.get("missions_completed_total", 0)))
+	var saved_m = d.get("active_missions", [])
+	if typeof(saved_m) == TYPE_ARRAY:
+		active_missions = saved_m
 	upgrade_start_squad = maxi(0, int(d.get("upgrade_start_squad", 0)))
 	upgrade_damage = maxi(0, int(d.get("upgrade_damage", 0)))
 	upgrade_gold_value = maxi(0, int(d.get("upgrade_gold_value", 0)))
 	is_muted = bool(d.get("is_muted", false))
 	sfx_volume = clampf(float(d.get("sfx_volume", 0.85)), 0.0, 1.0)
+	music_volume = clampf(float(d.get("music_volume", 0.55)), 0.0, 1.0)
 	camera_shake_enabled = bool(d.get("camera_shake_enabled", true))
+	haptics_enabled = bool(d.get("haptics_enabled", true))
+	show_fps = bool(d.get("show_fps", false))
 	drag_sensitivity = clampf(float(d.get("drag_sensitivity", 1.35)), 0.7, 2.2)
 	data_changed.emit()

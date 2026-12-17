@@ -1,14 +1,12 @@
 class_name GiantPedestal
 extends Node3D
-## Left-lane tactical Giant Commando pedestal.
-##
-## Approaches along the Left lane (-X). The player charges it by shooting it
-## (or auto-spending run gold when passing close). Once activated, the Giant
-## Commando locks near the squad and fires rapid crossfire minigun bursts across
-## the Center and Right lanes!
+## Left-lane tactical Giant Commando pedestal supporting 3 archetypes:
+## - MINIGUN: rapid crossfire bursts across Center & Right lanes
+## - GRENADIER: heavy explosive shells dealing AoE splash damage
+## - LASER: high-damage piercing energy beams slicing through hordes
 
 signal activated(pedestal: GiantPedestal)
-signal crossfire_shot(origin: Vector3, direction: Vector3, damage: float)
+signal crossfire_shot(origin: Vector3, direction: Vector3, damage: float, pierce_count: int, explosive: bool)
 
 enum State {
 	APPROACHING,
@@ -16,17 +14,24 @@ enum State {
 	DEPARTING,
 }
 
+enum Archetype {
+	MINIGUN = 0,
+	GRENADIER = 1,
+	LASER = 2,
+}
+
 @export var required_charge: int = 10
 @export var gold_activation_cost: int = 8
 @export var active_duration: float = 8.5
-@export var fire_interval: float = 0.11
-@export var crossfire_damage: float = 1.6
 @export var hit_radius: float = 1.15
 
+var archetype: Archetype = Archetype.MINIGUN
 var state: State = State.APPROACHING
 var current_charge: int = 0
 var scroll_speed_ref: float = HighwayConfig.DEFAULT_SCROLL_SPEED
 
+var _fire_interval: float = 0.11
+var _crossfire_damage: float = 1.6
 var _active_timer: float = 0.0
 var _fire_timer: float = 0.0
 var _flash_timer: float = 0.0
@@ -53,15 +58,43 @@ static func _ensure_textures() -> void:
 	_tex_shoot = load("res://assets/sprites/giant_commando/front_shoot_right.png") as Texture2D
 
 
-func setup(charge_needed: int, highway_speed: float) -> void:
+func setup(charge_needed: int, highway_speed: float, giant_type: Archetype = Archetype.MINIGUN) -> void:
 	_ensure_textures()
+	archetype = giant_type
 	required_charge = maxi(4, charge_needed)
 	current_charge = 0
 	state = State.APPROACHING
 	scroll_speed_ref = highway_speed
 	_active_timer = 0.0
 	_fire_timer = 0.0
+
+	match archetype:
+		Archetype.MINIGUN:
+			_fire_interval = 0.11
+			_crossfire_damage = 1.6
+		Archetype.GRENADIER:
+			_fire_interval = 0.42
+			_crossfire_damage = 4.2
+		Archetype.LASER:
+			_fire_interval = 0.22
+			_crossfire_damage = 2.8
+
 	_refresh_visuals()
+
+
+func get_archetype_name() -> String:
+	match archetype:
+		Archetype.MINIGUN:
+			return "MINIGUN"
+		Archetype.GRENADIER:
+			return "GRENADIER"
+		Archetype.LASER:
+			return "LASER"
+	return "GIGANT"
+
+
+func get_active_time_remaining() -> float:
+	return maxf(0.0, _active_timer) if state == State.ACTIVE else 0.0
 
 
 func add_charge(amount: int = 1) -> bool:
@@ -103,7 +136,7 @@ func _process(delta: float) -> void:
 	if _flash_timer > 0.0:
 		_flash_timer -= delta
 		if _flash_timer <= 0.0 and _sprite != null:
-			_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
+			_apply_tint()
 
 	match state:
 		State.APPROACHING:
@@ -112,21 +145,21 @@ func _process(delta: float) -> void:
 				queue_free()
 
 		State.ACTIVE:
-			# Smoothly lock alongside the squad on the Left lane to deliver sustained crossfire.
 			position.z = lerpf(position.z, -2.2, 1.0 - exp(-6.0 * delta))
 			_active_timer -= delta
 			_fire_timer -= delta
 
 			if _fire_timer <= 0.0:
-				_fire_timer = fire_interval
+				_fire_timer = _fire_interval
 				_muzzle_toggle = not _muzzle_toggle
 				if _sprite != null:
 					_sprite.texture = _tex_shoot if _muzzle_toggle else _tex_aim
 
 				var muzzle_origin := Vector3(position.x + 1.15, 1.25, position.z - 0.1)
-				# Fan crossfire slightly forward-right across Center and Right lanes.
 				var dir := Vector3(0.84, 0.0, randf_range(-0.62, -0.34)).normalized()
-				crossfire_shot.emit(muzzle_origin, dir, crossfire_damage)
+				var pierce := 4 if archetype == Archetype.LASER else 0
+				var explosive := (archetype == Archetype.GRENADIER)
+				crossfire_shot.emit(muzzle_origin, dir, _crossfire_damage, pierce, explosive)
 
 			_refresh_visuals()
 			if _active_timer <= 0.0:
@@ -139,26 +172,39 @@ func _process(delta: float) -> void:
 				queue_free()
 
 
+func _apply_tint() -> void:
+	if _sprite == null:
+		return
+	var base := Color(1.0, 1.0, 1.0, 1.0)
+	match archetype:
+		Archetype.GRENADIER:
+			base = Color(1.12, 0.88, 0.72, 1.0)
+		Archetype.LASER:
+			base = Color(0.76, 1.05, 1.2, 1.0)
+	if state == State.APPROACHING:
+		_sprite.modulate = base * Color(0.84, 0.88, 0.96, 1.0)
+	elif state == State.DEPARTING:
+		_sprite.modulate = Color(0.7, 0.7, 0.75, 0.75)
+	else:
+		_sprite.modulate = base
+
+
 func _refresh_visuals() -> void:
 	if _sprite != null:
 		match state:
-			State.APPROACHING:
+			State.APPROACHING, State.DEPARTING:
 				_sprite.texture = _tex_idle
-				_sprite.modulate = Color(0.82, 0.88, 1.0, 1.0)
 			State.ACTIVE:
 				_sprite.texture = _tex_shoot if _muzzle_toggle else _tex_aim
-				_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
-			State.DEPARTING:
-				_sprite.texture = _tex_idle
-				_sprite.modulate = Color(0.7, 0.7, 0.75, 0.75)
+		_apply_tint()
 
 	if _status_label != null:
 		match state:
 			State.APPROACHING:
-				_status_label.text = "GIGANT\n%d / %d" % [current_charge, required_charge]
+				_status_label.text = "%s\n%d / %d" % [get_archetype_name(), current_charge, required_charge]
 				_status_label.modulate = Color(0.45, 0.88, 1.0, 1.0)
 			State.ACTIVE:
-				_status_label.text = "OGIEŃ! %.1fs" % maxf(0.0, _active_timer)
+				_status_label.text = "%s %.1fs" % [get_archetype_name(), maxf(0.0, _active_timer)]
 				_status_label.modulate = Color(1.0, 0.85, 0.25, 1.0)
 			State.DEPARTING:
 				_status_label.text = ""

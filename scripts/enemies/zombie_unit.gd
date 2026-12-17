@@ -11,6 +11,7 @@ enum ZombieType {
 	RUNNER = 1,
 	TANK = 2,
 	EXPLODER = 3,
+	BOSS = 4,
 }
 
 const DESPAWN_Z: float = 14.0
@@ -57,28 +58,33 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 			max_hp = 2.0 * hp_multiplier
 			move_speed = 7.2
 			hit_radius = 0.55
-			_configure_visual(type, Vector2(0, 116), 0.0068, 1.0)
+			_configure_visual(ZombieType.BASIC, Vector2(0, 116), 0.0068, 1.0)
 		ZombieType.RUNNER:
 			max_hp = 1.0 * hp_multiplier
 			move_speed = 11.5
 			hit_radius = 0.50
-			_configure_visual(type, Vector2(0, 116), 0.0064, 0.92)
+			_configure_visual(ZombieType.RUNNER, Vector2(0, 116), 0.0064, 0.92)
 		ZombieType.TANK:
 			max_hp = 11.0 * hp_multiplier
 			move_speed = 4.6
 			hit_radius = 0.90
-			_configure_visual(type, Vector2(0, 148), 0.0080, 1.55)
+			_configure_visual(ZombieType.TANK, Vector2(0, 148), 0.0080, 1.55)
 		ZombieType.EXPLODER:
 			max_hp = 4.0 * hp_multiplier
 			move_speed = 6.4
 			hit_radius = 0.70
-			_configure_visual(type, Vector2(0, 116), 0.0074, 1.2)
+			_configure_visual(ZombieType.EXPLODER, Vector2(0, 116), 0.0074, 1.2)
+		ZombieType.BOSS:
+			max_hp = 65.0 * hp_multiplier
+			move_speed = 2.6
+			hit_radius = 1.55
+			_configure_visual(ZombieType.TANK, Vector2(0, 148), 0.0135, 2.6)
 
 	hp = max_hp
 	if _shadow != null:
 		_shadow.visible = true
 	if _sprite != null:
-		_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
+		_sprite.modulate = Color(1.15, 0.82, 0.82, 1.0) if type == ZombieType.BOSS else Color(1.0, 1.0, 1.0, 1.0)
 		_sprite.play(&"move")
 		var count := _sprite.sprite_frames.get_frame_count(&"move")
 		if count > 0:

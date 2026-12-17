@@ -70,6 +70,7 @@ func _recycle_passed_segments() -> void:
 		if segment.position.z > recycle_z_threshold:
 			frontmost_z -= seg_len
 			segment.position.z = frontmost_z
+			segment.randomize_details()
 			segment_recycled.emit(segment)
 
 

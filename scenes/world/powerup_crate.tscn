@@ -1,0 +1,21 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/powerup_crate.gd" id="1_pu"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_crate"]
+size = Vector3(1.05, 1.05, 1.05)
+
+[node name="PowerUpCrate" type="Node3D"]
+script = ExtResource("1_pu")
+
+[node name="CrateMesh" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+mesh = SubResource("BoxMesh_crate")
+
+[node name="Label" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.95, 0)
+billboard = 1
+no_depth_test = true
+text = "3x STRZAŁ"
+font_size = 76
+outline_size = 16

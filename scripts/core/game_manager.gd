@@ -1,19 +1,24 @@
 class_name GameManager
 extends Node
-## Top-level game flow controller (Main Menu -> Settings / Credits -> Active Run -> Victory / Defeat).
+## Top-level game flow & mobile UI controller.
 ##
-## Coordinates SaveManager, AudioManager, LevelConfig (auto-generated infinite levels
-## with very slow difficulty ramp), InfiniteHighway, SquadController, LaneObjectSpawner,
-## CombatManager, CameraController, and UI.
+## Features:
+## - Live 3D highway & squad visible behind the Main Menu
+## - Android Notch / Safe Area top inset handling
+## - Separate Upgrades, Missions (Bounties), Level Jump Grid, Settings, Credits & Pause modals
+## - Mini-Boss battles every 5 levels + unlockable Endless mode
+## - Contextual HUD pills (Giant timer, Power-Up / Shield), red damage vignette & first-run swipe hint
 
 enum GameState {
 	MENU,
 	PLAYING,
+	PAUSED,
 	VICTORY,
 	DEFEAT,
 }
 
 @onready var save_manager: SaveManager = %SaveManager
+@onready var mission_manager: MissionManager = %MissionManager
 @onready var audio_manager: AudioManager = %AudioManager
 @onready var camera: CameraController = %Camera3D
 @onready var highway: InfiniteHighway = %InfiniteHighway
@@ -25,31 +30,59 @@ enum GameState {
 @onready var hud_top: Control = %TopPanel
 @onready var progress_bar: ProgressBar = %ProgressBar
 @onready var progress_label: Label = %ProgressLabel
-@onready var stats_label: Label = %StatsLabel
 @onready var hud_gold_label: Label = %HudGoldLabel
-@onready var btn_mute_hud: Button = %BtnMuteHud
+@onready var hud_fps_label: Label = %HudFpsLabel
+@onready var boss_bar_container: Control = %BossBarContainer
+@onready var boss_hp_bar: ProgressBar = %BossHpBar
+@onready var boss_hp_label: Label = %BossHpLabel
+@onready var status_pills_row: Control = %StatusPillsRow
+@onready var giant_pill: Label = %GiantPill
+@onready var powerup_pill: Label = %PowerUpPill
+@onready var shield_pill: Label = %ShieldPill
+@onready var swipe_hint_label: Label = %SwipeHintLabel
+@onready var damage_vignette: ColorRect = %DamageVignette
 
-# Main Menu
+# Live-3D Main Menu
 @onready var menu_panel: Control = %MainMenuPanel
+@onready var menu_top_bar: Control = %MenuTopBar
 @onready var menu_gold_label: Label = %MenuGoldLabel
-@onready var menu_level_label: Label = %MenuLevelLabel
+@onready var menu_level_btn: Button = %BtnLevelBadge
 @onready var menu_level_info: Label = %MenuLevelInfo
+@onready var btn_start: Button = %BtnStart
+@onready var btn_open_upgrades: Button = %BtnOpenUpgrades
+@onready var btn_open_missions: Button = %BtnOpenMissions
+@onready var btn_endless: Button = %BtnEndless
+
+# Modals: Upgrades, Missions, Level Grid, Pause, Settings, Credits, End Screen
+@onready var upgrades_panel: Control = %UpgradesPanel
+@onready var upg_gold_label: Label = %UpgGoldLabel
 @onready var btn_upg_squad: Button = %BtnUpgSquad
 @onready var btn_upg_damage: Button = %BtnUpgDamage
 @onready var btn_upg_gold: Button = %BtnUpgGold
 
-# Settings & Credits
+@onready var missions_panel: Control = %MissionsPanel
+@onready var missions_list_vbox: VBoxContainer = %MissionsListVBox
+
+@onready var level_select_panel: Control = %LevelSelectPanel
+@onready var level_grid: GridContainer = %LevelGrid
+
+@onready var pause_panel: Control = %PausePanel
+
 @onready var settings_panel: Control = %SettingsPanel
 @onready var btn_settings_mute: Button = %BtnSettingsMute
 @onready var volume_label: Label = %VolumeLabel
 @onready var volume_slider: HSlider = %VolumeSlider
+@onready var music_label: Label = %MusicLabel
+@onready var music_slider: HSlider = %MusicSlider
 @onready var btn_settings_shake: Button = %BtnSettingsShake
+@onready var btn_settings_haptics: Button = %BtnSettingsHaptics
+@onready var btn_settings_fps: Button = %BtnSettingsFps
 @onready var sens_label: Label = %SensLabel
 @onready var sens_slider: HSlider = %SensSlider
 @onready var btn_reset_save: Button = %BtnResetSave
+
 @onready var credits_panel: Control = %CreditsPanel
 
-# End Screen (Victory / Defeat)
 @onready var end_panel: Control = %EndScreenPanel
 @onready var end_title: Label = %EndTitle
 @onready var end_summary: Label = %EndSummary
@@ -58,22 +91,52 @@ enum GameState {
 var state: GameState = GameState.MENU
 var _current_level: LevelConfig
 var _reset_confirm_pending: bool = false
+var _settings_opened_from_pause: bool = false
+var _vignette_alpha: float = 0.0
+var _swipe_hint_timer: float = 0.0
+var _pulse_time: float = 0.0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_apply_safe_area_insets()
+
+	if mission_manager != null:
+		mission_manager.setup(save_manager)
+		mission_manager.missions_updated.connect(_refresh_menu_ui)
+
 	_apply_saved_settings()
 
 	if lane_spawner != null:
 		lane_spawner.setup(highway)
 
 	if combat != null:
-		combat.setup(squad, highway, lane_spawner, audio_manager, camera)
+		combat.setup(squad, highway, lane_spawner, audio_manager, camera, mission_manager)
 		combat.game_over.connect(_on_combat_game_over)
+		combat.squad_damaged.connect(_on_squad_damaged)
+		combat.boss_spawned.connect(_on_boss_spawned)
+		combat.boss_defeated.connect(_on_boss_defeated)
 
 	if save_manager != null:
 		save_manager.data_changed.connect(_refresh_menu_ui)
 
 	_enter_menu()
+
+
+func _apply_safe_area_insets() -> void:
+	var safe := DisplayServer.get_display_safe_area()
+	var win_size := DisplayServer.window_get_size()
+	if win_size.y <= 0:
+		return
+	# Convert pixel top inset to 1920-height viewport units
+	var top_inset := (float(safe.position.y) / float(win_size.y)) * 1920.0
+	var pad := maxf(24.0, top_inset + 12.0)
+	if hud_top != null:
+		hud_top.offset_top = pad
+		hud_top.offset_bottom = pad + 150.0
+	if menu_top_bar != null:
+		menu_top_bar.offset_top = pad
+		menu_top_bar.offset_bottom = pad + 88.0
 
 
 func _apply_saved_settings() -> void:
@@ -82,30 +145,69 @@ func _apply_saved_settings() -> void:
 	if audio_manager != null:
 		audio_manager.is_muted = save_manager.is_muted
 		audio_manager.master_volume = save_manager.sfx_volume
+		audio_manager.music_volume = save_manager.music_volume
+		audio_manager.haptics_enabled = save_manager.haptics_enabled
+		audio_manager.update_music_state()
 	if camera != null:
 		camera.shake_enabled = save_manager.camera_shake_enabled
 	if squad != null:
 		squad.drag_sensitivity = save_manager.drag_sensitivity
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# Gentle breathing scale pulse on START button while in Main Menu
+	if state == GameState.MENU and btn_start != null and menu_panel != null and menu_panel.visible:
+		_pulse_time += delta * 3.2
+		var s := 1.0 + sin(_pulse_time) * 0.022
+		btn_start.pivot_offset = btn_start.size * 0.5
+		btn_start.scale = Vector2(s, s)
+
+	# Fade damage vignette smoothly
+	if _vignette_alpha > 0.0 and damage_vignette != null:
+		_vignette_alpha = maxf(0.0, _vignette_alpha - delta * 2.4)
+		damage_vignette.color = Color(0.95, 0.12, 0.16, _vignette_alpha)
+
 	if state != GameState.PLAYING:
 		return
 
+	# First-run swipe control hint animation
+	if _swipe_hint_timer > 0.0 and swipe_hint_label != null:
+		_swipe_hint_timer -= delta
+		swipe_hint_label.visible = true
+		var alpha := clampf(_swipe_hint_timer / 1.0, 0.0, 1.0)
+		swipe_hint_label.modulate = Color(1.0, 1.0, 1.0, alpha * (0.7 + 0.3 * sin(_swipe_hint_timer * 8.0)))
+		if _swipe_hint_timer <= 0.0:
+			swipe_hint_label.visible = false
+
 	_update_hud()
 
-	if _current_level != null and highway != null:
-		if highway.distance_traveled >= _current_level.target_distance:
+	# Campaign stage completion & Mini-Boss trigger
+	if _current_level != null and not _current_level.is_endless and highway != null and combat != null:
+		if _current_level.has_boss:
+			if not combat.boss_already_spawned and highway.distance_traveled >= _current_level.target_distance * 0.85:
+				combat.spawn_mini_boss()
+			elif combat.boss_killed:
+				_trigger_victory()
+		elif highway.distance_traveled >= _current_level.target_distance:
 			_trigger_victory()
 
 
+func _hide_all_modals() -> void:
+	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, end_panel]:
+		if panel != null:
+			panel.visible = false
+
+
 func _enter_menu() -> void:
+	get_tree().paused = false
 	state = GameState.MENU
 	_reset_confirm_pending = false
+	_settings_opened_from_pause = false
+	_hide_all_modals()
 
 	if highway != null:
 		highway.is_scrolling = true
-		highway.scroll_speed = 6.0
+		highway.scroll_speed = 7.0
 		highway.distance_traveled = 0.0
 
 	if combat != null:
@@ -121,35 +223,38 @@ func _enter_menu() -> void:
 
 	if menu_panel != null:
 		menu_panel.visible = true
-	if settings_panel != null:
-		settings_panel.visible = false
-	if credits_panel != null:
-		credits_panel.visible = false
 	if hud_top != null:
 		hud_top.visible = false
-	if end_panel != null:
-		end_panel.visible = false
+	if status_pills_row != null:
+		status_pills_row.visible = false
+	if boss_bar_container != null:
+		boss_bar_container.visible = false
+	if swipe_hint_label != null:
+		swipe_hint_label.visible = false
 
 	_refresh_menu_ui()
 
 
-func _start_selected_level() -> void:
-	var level_id := save_manager.selected_level if save_manager != null else 1
-	_current_level = LevelConfig.get_level(level_id)
+func _start_run_with_config(cfg: LevelConfig) -> void:
+	get_tree().paused = false
+	_current_level = cfg
 	state = GameState.PLAYING
-
+	_hide_all_modals()
 	_apply_saved_settings()
 
 	if menu_panel != null:
 		menu_panel.visible = false
-	if settings_panel != null:
-		settings_panel.visible = false
-	if credits_panel != null:
-		credits_panel.visible = false
-	if end_panel != null:
-		end_panel.visible = false
 	if hud_top != null:
 		hud_top.visible = true
+	if status_pills_row != null:
+		status_pills_row.visible = true
+	if boss_bar_container != null:
+		boss_bar_container.visible = false
+
+	# Show first-run swipe hint on Level 1
+	_swipe_hint_timer = 3.8 if (cfg.level_id == 1 and not cfg.is_endless) else 0.0
+	if swipe_hint_label != null:
+		swipe_hint_label.visible = _swipe_hint_timer > 0.0
 
 	if highway != null:
 		highway.distance_traveled = 0.0
@@ -189,13 +294,14 @@ func _trigger_victory() -> void:
 
 	if save_manager != null:
 		save_manager.add_gold(total_earned)
-		if _current_level != null:
+		if _current_level != null and not _current_level.is_endless:
 			save_manager.record_level_victory(_current_level.level_id)
 			save_manager.selected_level = _current_level.level_id + 1
 			save_manager.save_data()
 
 	if audio_manager != null:
 		audio_manager.play("victory", -3.0, 0.0, 200)
+		audio_manager.vibrate(60)
 
 	if end_title != null:
 		end_title.text = "ZWYCIĘSTWO!"
@@ -224,9 +330,12 @@ func _on_combat_game_over(total_kills: int, wave_reached: int, run_gold: int) ->
 	var dist := int(highway.distance_traveled) if highway != null else 0
 	if save_manager != null:
 		save_manager.add_gold(run_gold)
+		if _current_level != null and _current_level.is_endless:
+			save_manager.record_endless_result(total_kills, dist)
 
 	if audio_manager != null:
 		audio_manager.play("defeat", -4.0, 0.0, 200)
+		audio_manager.vibrate(80)
 
 	if end_title != null:
 		end_title.text = "PORAŻKA"
@@ -242,29 +351,87 @@ func _on_combat_game_over(total_kills: int, wave_reached: int, run_gold: int) ->
 		end_panel.visible = true
 
 
+func _on_squad_damaged() -> void:
+	_vignette_alpha = 0.42
+	if audio_manager != null:
+		audio_manager.vibrate(30)
+
+
+func _on_boss_spawned(boss: ZombieUnit) -> void:
+	if boss_bar_container != null:
+		boss_bar_container.visible = true
+	if boss_hp_bar != null:
+		boss_hp_bar.max_value = boss.max_hp
+		boss_hp_bar.value = boss.hp
+
+
+func _on_boss_defeated() -> void:
+	if boss_bar_container != null:
+		boss_bar_container.visible = false
+
+
 func _update_hud() -> void:
 	if _current_level == null:
 		return
 
 	var dist := highway.distance_traveled if highway != null else 0.0
 	if progress_bar != null:
-		progress_bar.max_value = _current_level.target_distance
-		progress_bar.value = minf(dist, _current_level.target_distance)
+		if _current_level.is_endless:
+			progress_bar.max_value = 100.0
+			progress_bar.value = fmod(dist, 100.0)
+		else:
+			progress_bar.max_value = _current_level.target_distance
+			progress_bar.value = minf(dist, _current_level.target_distance)
 
 	if progress_label != null:
-		var pct := int(clampf(dist / maxf(1.0, _current_level.target_distance), 0.0, 1.0) * 100.0)
-		progress_label.text = "%s (%s)  •  %d%% (%d / %d m)" % [
-			_current_level.title, _current_level.sector_name, pct, int(dist), int(_current_level.target_distance)
-		]
+		if _current_level.is_endless:
+			progress_label.text = "ENDLESS  •  %d m  •  Fala %d" % [int(dist), combat.current_wave if combat != null else 1]
+		else:
+			var pct := int(clampf(dist / maxf(1.0, _current_level.target_distance), 0.0, 1.0) * 100.0)
+			progress_label.text = "%s  •  %d%%" % [_current_level.title, pct]
 
 	if hud_gold_label != null and combat != null:
-		hud_gold_label.text = "ZŁOTO: %d" % combat.run_gold
+		hud_gold_label.text = "%d" % combat.run_gold
 
-	if stats_label != null and combat != null and squad != null and squad.formation != null:
-		var fps := Engine.get_frames_per_second()
-		stats_label.text = "Oddział: %d   |   Fala: %d   |   Zabici: %d   |   FPS: %d" % [
-			squad.formation.get_soldier_count(), combat.current_wave, combat.total_kills, fps
-		]
+	if hud_fps_label != null and save_manager != null:
+		hud_fps_label.visible = save_manager.show_fps
+		if save_manager.show_fps:
+			hud_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+
+	# Boss HP bar live update
+	if boss_bar_container != null and combat != null and combat.active_boss != null and combat.active_boss.is_alive:
+		boss_bar_container.visible = true
+		if boss_hp_bar != null:
+			boss_hp_bar.max_value = combat.active_boss.max_hp
+			boss_hp_bar.value = maxf(0.0, combat.active_boss.hp)
+		if boss_hp_label != null:
+			boss_hp_label.text = "BOSS MUTANT  %d / %d" % [ceili(maxf(0.0, combat.active_boss.hp)), ceili(combat.active_boss.max_hp)]
+	elif boss_bar_container != null:
+		boss_bar_container.visible = false
+
+	# Contextual status pills (Giant timer, Power-Up timer, Shield)
+	if giant_pill != null and lane_spawner != null:
+		var active_g := lane_spawner.get_active_giant()
+		if active_g != null:
+			giant_pill.visible = true
+			giant_pill.text = " %s: %.1fs " % [active_g.get_archetype_name(), active_g.get_active_time_remaining()]
+		else:
+			giant_pill.visible = false
+
+	if powerup_pill != null and combat != null:
+		if combat.triple_shot_timer > 0.0:
+			powerup_pill.visible = true
+			powerup_pill.text = " 3x STRZAŁ: %.1fs " % combat.triple_shot_timer
+		elif combat.piercing_timer > 0.0:
+			powerup_pill.visible = true
+			powerup_pill.text = " PRZEBICIE: %.1fs " % combat.piercing_timer
+		else:
+			powerup_pill.visible = false
+
+	if shield_pill != null and combat != null:
+		shield_pill.visible = combat.shield_charges > 0
+		if combat.shield_charges > 0:
+			shield_pill.text = " TARCZA x%d " % combat.shield_charges
 
 
 func _refresh_menu_ui() -> void:
@@ -274,13 +441,30 @@ func _refresh_menu_ui() -> void:
 	var cfg := LevelConfig.get_level(save_manager.selected_level)
 
 	if menu_gold_label != null:
-		menu_gold_label.text = "ZŁOTO: %d" % save_manager.total_gold
-	if menu_level_label != null:
-		menu_level_label.text = "LEVEL %d" % cfg.level_id
+		menu_gold_label.text = "%d" % save_manager.total_gold
+	if upg_gold_label != null:
+		upg_gold_label.text = "TWOJE ZŁOTO: %d" % save_manager.total_gold
+	if menu_level_btn != null:
+		var boss_tag := "  ☠ BOSS" if cfg.has_boss else ""
+		menu_level_btn.text = "LEVEL %d%s  ▾" % [cfg.level_id, boss_tag]
 	if menu_level_info != null:
-		menu_level_info.text = "%s  •  Cel: %d m  •  Trudność: %.2fx  •  +%d zł" % [
-			cfg.sector_name, int(cfg.target_distance), cfg.difficulty, cfg.victory_bonus_gold
+		menu_level_info.text = "%s  •  Cel: %d m  •  Trudność: %.2fx" % [
+			cfg.sector_name, int(cfg.target_distance), cfg.difficulty
 		]
+
+	if btn_open_upgrades != null:
+		btn_open_upgrades.text = "ULEPSZENIA  ●" if save_manager.has_affordable_upgrade() else "ULEPSZENIA"
+
+	if btn_open_missions != null and mission_manager != null:
+		btn_open_missions.text = "MISJE  ●" if mission_manager.has_claimable_mission() else "MISJE"
+
+	if btn_endless != null:
+		if save_manager.is_endless_unlocked():
+			btn_endless.disabled = false
+			btn_endless.text = "ENDLESS ∞ (%dm)" % save_manager.best_endless_distance
+		else:
+			btn_endless.disabled = true
+			btn_endless.text = "ENDLESS (Odblokuj na Lvl 5)"
 
 	if btn_upg_squad != null:
 		var cost := save_manager.get_upgrade_cost("start_squad")
@@ -304,22 +488,30 @@ func _refresh_menu_ui() -> void:
 		btn_upg_gold.disabled = not save_manager.can_afford_upgrade("gold_value")
 
 	_refresh_settings_ui()
+	if missions_panel != null and missions_panel.visible:
+		_rebuild_missions_ui()
 
 
 func _refresh_settings_ui() -> void:
 	if save_manager == null:
 		return
 
-	if btn_mute_hud != null:
-		btn_mute_hud.text = "🔇" if save_manager.is_muted else "🔊"
 	if btn_settings_mute != null:
-		btn_settings_mute.text = "DŹWIĘK (SFX): WYŁ." if save_manager.is_muted else "DŹWIĘK (SFX): WŁ."
+		btn_settings_mute.text = "DŹWIĘK: WYŁ." if save_manager.is_muted else "DŹWIĘK: WŁ."
 	if volume_slider != null:
 		volume_slider.set_value_no_signal(save_manager.sfx_volume * 100.0)
 	if volume_label != null:
-		volume_label.text = "Głośność SFX: %d%%" % int(round(save_manager.sfx_volume * 100.0))
+		volume_label.text = "Głośność efektów (SFX): %d%%" % int(round(save_manager.sfx_volume * 100.0))
+	if music_slider != null:
+		music_slider.set_value_no_signal(save_manager.music_volume * 100.0)
+	if music_label != null:
+		music_label.text = "Głośność muzyki (BGM): %d%%" % int(round(save_manager.music_volume * 100.0))
 	if btn_settings_shake != null:
 		btn_settings_shake.text = "WSTRZĄSY KAMERY: WŁ." if save_manager.camera_shake_enabled else "WSTRZĄSY KAMERY: WYŁ."
+	if btn_settings_haptics != null:
+		btn_settings_haptics.text = "WIBRACJE (ANDROID): WŁ." if save_manager.haptics_enabled else "WIBRACJE (ANDROID): WYŁ."
+	if btn_settings_fps != null:
+		btn_settings_fps.text = "POKAŻ FPS: WŁ." if save_manager.show_fps else "POKAŻ FPS: WYŁ."
 	if sens_slider != null:
 		sens_slider.set_value_no_signal(save_manager.drag_sensitivity)
 	if sens_label != null:
@@ -328,13 +520,88 @@ func _refresh_settings_ui() -> void:
 		btn_reset_save.text = "KLIKNIJ PONOWNIE, ABY POTWIERDZIĆ!" if _reset_confirm_pending else "RESETUJ POSTĘP"
 
 
-# --- Main Menu & Run Callbacks ---
+func _rebuild_missions_ui() -> void:
+	if missions_list_vbox == null or mission_manager == null:
+		return
+	for child in missions_list_vbox.get_children():
+		child.queue_free()
+
+	var missions := mission_manager.get_missions()
+	for i in range(missions.size()):
+		var m: Dictionary = missions[i]
+		var prog := int(m.get("progress", 0))
+		var tgt := int(m.get("target", 1))
+		var reward := int(m.get("reward", 30))
+		var done := prog >= tgt
+
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+
+		var lbl := Label.new()
+		lbl.text = "%s   (%d / %d)" % [str(m.get("title", "Misja")), prog, tgt]
+		lbl.add_theme_font_size_override("font_size", 26)
+		row.add_child(lbl)
+
+		var bar := ProgressBar.new()
+		bar.custom_minimum_size = Vector2(0, 20)
+		bar.max_value = tgt
+		bar.value = prog
+		bar.show_percentage = false
+		row.add_child(bar)
+
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 62)
+		btn.add_theme_font_size_override("font_size", 24)
+		btn.disabled = not done
+		btn.text = "ODBIERZ +%d zł" % reward if done else "Nagroda: +%d zł" % reward
+		var slot_idx := i
+		btn.pressed.connect(func() -> void: _on_claim_mission_pressed(slot_idx))
+		row.add_child(btn)
+
+		missions_list_vbox.add_child(row)
+
+
+func _rebuild_level_grid() -> void:
+	if level_grid == null or save_manager == null:
+		return
+	for child in level_grid.get_children():
+		child.queue_free()
+
+	var max_unlocked := save_manager.unlocked_level
+	# Show up to 20 most recent unlocked levels cleanly in a 4-column grid
+	var start_lvl := maxi(1, max_unlocked - 19)
+	for lvl in range(start_lvl, max_unlocked + 1):
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(160, 86)
+		btn.add_theme_font_size_override("font_size", 28)
+		var tag := " ☠" if (lvl % 5 == 0) else ""
+		btn.text = "LVL %d%s" % [lvl, tag]
+		var target_lvl := lvl
+		btn.pressed.connect(func() -> void: _on_pick_level_from_grid(target_lvl))
+		level_grid.add_child(btn)
+
+
+# --- Button Callbacks ---
+
+func _click() -> void:
+	if audio_manager != null:
+		audio_manager.play_click()
+
 
 func _on_btn_start_pressed() -> void:
-	_start_selected_level()
+	_click()
+	var lvl_id := save_manager.selected_level if save_manager != null else 1
+	_start_run_with_config(LevelConfig.get_level(lvl_id))
+
+
+func _on_btn_endless_pressed() -> void:
+	_click()
+	if save_manager != null and save_manager.is_endless_unlocked():
+		_start_run_with_config(LevelConfig.get_endless())
 
 
 func _on_btn_prev_level_pressed() -> void:
+	_click()
 	if save_manager == null:
 		return
 	save_manager.selected_level = maxi(1, save_manager.selected_level - 1)
@@ -343,6 +610,7 @@ func _on_btn_prev_level_pressed() -> void:
 
 
 func _on_btn_next_level_pressed() -> void:
+	_click()
 	if save_manager == null:
 		return
 	save_manager.selected_level = mini(save_manager.unlocked_level, save_manager.selected_level + 1)
@@ -350,38 +618,148 @@ func _on_btn_next_level_pressed() -> void:
 	_refresh_menu_ui()
 
 
+func _on_btn_level_badge_pressed() -> void:
+	_click()
+	_rebuild_level_grid()
+	if level_select_panel != null:
+		level_select_panel.visible = true
+
+
+func _on_pick_level_from_grid(lvl: int) -> void:
+	_click()
+	if save_manager != null:
+		save_manager.selected_level = lvl
+		save_manager.save_data()
+	if level_select_panel != null:
+		level_select_panel.visible = false
+	_refresh_menu_ui()
+
+
+func _on_btn_close_level_grid_pressed() -> void:
+	_click()
+	if level_select_panel != null:
+		level_select_panel.visible = false
+
+
+func _on_btn_open_upgrades_pressed() -> void:
+	_click()
+	if upgrades_panel != null:
+		upgrades_panel.visible = true
+	_refresh_menu_ui()
+
+
+func _on_btn_close_upgrades_pressed() -> void:
+	_click()
+	if upgrades_panel != null:
+		upgrades_panel.visible = false
+
+
+func _on_btn_open_missions_pressed() -> void:
+	_click()
+	_rebuild_missions_ui()
+	if missions_panel != null:
+		missions_panel.visible = true
+
+
+func _on_btn_close_missions_pressed() -> void:
+	_click()
+	if missions_panel != null:
+		missions_panel.visible = false
+
+
+func _on_claim_mission_pressed(slot_idx: int) -> void:
+	if mission_manager == null:
+		return
+	var reward := mission_manager.claim_mission(slot_idx)
+	if reward > 0:
+		if audio_manager != null:
+			audio_manager.play("gold", -4.0, 0.05, 40)
+			audio_manager.vibrate(35)
+		_rebuild_missions_ui()
+		_refresh_menu_ui()
+
+
 func _on_btn_upg_squad_pressed() -> void:
 	if save_manager != null and save_manager.buy_upgrade("start_squad"):
 		if audio_manager != null:
 			audio_manager.play("gate_good", -5.0, 0.05, 50)
+			audio_manager.vibrate(25)
 		if squad != null and squad.formation != null:
-			squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
+			squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), false)
 
 
 func _on_btn_upg_damage_pressed() -> void:
 	if save_manager != null and save_manager.buy_upgrade("damage"):
 		if audio_manager != null:
 			audio_manager.play("gate_good", -5.0, 0.05, 50)
+			audio_manager.vibrate(25)
 
 
 func _on_btn_upg_gold_pressed() -> void:
 	if save_manager != null and save_manager.buy_upgrade("gold_value"):
 		if audio_manager != null:
 			audio_manager.play("gold", -5.0, 0.05, 50)
+			audio_manager.vibrate(25)
+
+
+# --- Pause Overlay ---
+
+func _on_btn_pause_pressed() -> void:
+	if state != GameState.PLAYING:
+		return
+	_click()
+	state = GameState.PAUSED
+	get_tree().paused = true
+	if pause_panel != null:
+		pause_panel.visible = true
+
+
+func _on_btn_resume_pressed() -> void:
+	_click()
+	get_tree().paused = false
+	state = GameState.PLAYING
+	if pause_panel != null:
+		pause_panel.visible = false
+
+
+func _on_btn_pause_restart_pressed() -> void:
+	_click()
+	if _current_level != null:
+		_start_run_with_config(_current_level)
+	else:
+		_on_btn_start_pressed()
+
+
+func _on_btn_pause_settings_pressed() -> void:
+	_click()
+	_settings_opened_from_pause = true
+	if pause_panel != null:
+		pause_panel.visible = false
+	if settings_panel != null:
+		settings_panel.visible = true
+	_refresh_settings_ui()
 
 
 func _on_btn_back_to_menu_pressed() -> void:
+	_click()
 	_enter_menu()
 
 
 func _on_btn_end_primary_pressed() -> void:
-	_start_selected_level()
+	_click()
+	if _current_level != null and _current_level.is_endless:
+		_start_run_with_config(LevelConfig.get_endless())
+	else:
+		var lvl_id := save_manager.selected_level if save_manager != null else 1
+		_start_run_with_config(LevelConfig.get_level(lvl_id))
 
 
-# --- Settings & Credits Callbacks ---
+# --- Settings & Credits ---
 
 func _on_btn_open_settings_pressed() -> void:
+	_click()
 	_reset_confirm_pending = false
+	_settings_opened_from_pause = false
 	if settings_panel != null:
 		settings_panel.visible = true
 	if credits_panel != null:
@@ -390,12 +768,17 @@ func _on_btn_open_settings_pressed() -> void:
 
 
 func _on_btn_close_settings_pressed() -> void:
+	_click()
 	_reset_confirm_pending = false
 	if settings_panel != null:
 		settings_panel.visible = false
+	if _settings_opened_from_pause and pause_panel != null:
+		pause_panel.visible = true
+		_settings_opened_from_pause = false
 
 
 func _on_btn_open_credits_pressed() -> void:
+	_click()
 	_reset_confirm_pending = false
 	if settings_panel != null:
 		settings_panel.visible = false
@@ -404,6 +787,7 @@ func _on_btn_open_credits_pressed() -> void:
 
 
 func _on_btn_close_credits_pressed() -> void:
+	_click()
 	if credits_panel != null:
 		credits_panel.visible = false
 	if settings_panel != null:
@@ -416,6 +800,7 @@ func _on_btn_toggle_mute_pressed() -> void:
 	save_manager.is_muted = not save_manager.is_muted
 	save_manager.save_data()
 	_apply_saved_settings()
+	_click()
 	_refresh_settings_ui()
 
 
@@ -428,12 +813,41 @@ func _on_volume_slider_changed(value: float) -> void:
 	_refresh_settings_ui()
 
 
+func _on_music_slider_changed(value: float) -> void:
+	if save_manager == null:
+		return
+	save_manager.music_volume = clampf(value / 100.0, 0.0, 1.0)
+	save_manager.save_data()
+	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
 func _on_btn_toggle_shake_pressed() -> void:
+	_click()
 	if save_manager == null:
 		return
 	save_manager.camera_shake_enabled = not save_manager.camera_shake_enabled
 	save_manager.save_data()
 	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
+func _on_btn_toggle_haptics_pressed() -> void:
+	_click()
+	if save_manager == null:
+		return
+	save_manager.haptics_enabled = not save_manager.haptics_enabled
+	save_manager.save_data()
+	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
+func _on_btn_toggle_fps_pressed() -> void:
+	_click()
+	if save_manager == null:
+		return
+	save_manager.show_fps = not save_manager.show_fps
+	save_manager.save_data()
 	_refresh_settings_ui()
 
 
@@ -447,6 +861,7 @@ func _on_sens_slider_changed(value: float) -> void:
 
 
 func _on_btn_reset_save_pressed() -> void:
+	_click()
 	if save_manager == null:
 		return
 	if not _reset_confirm_pending:
@@ -456,6 +871,8 @@ func _on_btn_reset_save_pressed() -> void:
 
 	_reset_confirm_pending = false
 	save_manager.reset_progress()
+	if mission_manager != null:
+		mission_manager.setup(save_manager)
 	if squad != null and squad.formation != null:
 		squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
 	_refresh_menu_ui()

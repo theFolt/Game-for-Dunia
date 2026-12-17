@@ -136,12 +136,57 @@ func _rebuild_geometry() -> void:
 			pole.position = Vector3(side * (rail_x + 0.55), 0.0, 0.0)
 			_geometry_root.add_child(pole)
 
-	# 8. Lightweight distant greybox skyline silhouettes below the highway
+	# 8. Randomized road surface decals (drainage grates & lane arrows)
+	_build_road_decals()
+
+	# 9. Lightweight distant greybox skyline silhouettes below the highway
 	if show_city_silhouettes:
 		_add_box("SkyscraperL1", Vector3(6.5, 26.0, 6.5), Vector3(-16.5, -16.0, -4.0), _mat_building)
 		_add_box("SkyscraperL2", Vector3(5.0, 20.0, 5.5), Vector3(-23.0, -19.0, 5.5), _mat_building)
 		_add_box("SkyscraperR1", Vector3(7.0, 28.0, 6.5), Vector3(17.5, -15.0, 3.5), _mat_building)
 		_add_box("SkyscraperR2", Vector3(5.5, 22.0, 5.5), Vector3(24.0, -18.0, -5.5), _mat_building)
+
+
+func _build_road_decals() -> void:
+	var grate_tex := load("res://assets/sprites/props/drainage_grate.png") as Texture2D
+	if grate_tex != null:
+		var grate := Sprite3D.new()
+		grate.name = "RoadGrate"
+		grate.texture = grate_tex
+		grate.pixel_size = 0.009
+		grate.axis = Vector3.AXIS_Y
+		grate.shaded = false
+		grate.modulate = Color(0.85, 0.88, 0.92, 0.72)
+		grate.position = Vector3(HighwayConfig.RIGHT_LANE_X * 0.8, 0.03, 0.0)
+		_geometry_root.add_child(grate)
+
+	var arrow_tex := load("res://assets/sprites/props/lane_arrows.png") as Texture2D
+	if arrow_tex != null:
+		var arrow := Sprite3D.new()
+		arrow.name = "RoadArrow"
+		arrow.texture = arrow_tex
+		arrow.pixel_size = 0.011
+		arrow.axis = Vector3.AXIS_Y
+		arrow.shaded = false
+		arrow.modulate = Color(0.9, 0.94, 1.0, 0.32)
+		arrow.position = Vector3(HighwayConfig.CENTER_LANE_X, 0.03, -4.0)
+		_geometry_root.add_child(arrow)
+
+	randomize_details()
+
+
+func randomize_details() -> void:
+	if _geometry_root == null:
+		return
+	var grate := _geometry_root.get_node_or_null("RoadGrate") as Sprite3D
+	if grate != null:
+		grate.visible = randf() < 0.48
+		grate.position.x = randf_range(-4.0, 4.0)
+		grate.position.z = randf_range(-6.0, 6.0)
+	var arrow := _geometry_root.get_node_or_null("RoadArrow") as Sprite3D
+	if arrow != null:
+		arrow.visible = randf() < 0.35
+		arrow.position.z = randf_range(-5.0, 5.0)
 
 
 func _add_box(node_name: String, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
