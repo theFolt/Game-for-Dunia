@@ -1,10 +1,11 @@
 class_name CombatManager
 extends Node3D
-## Full combat & tactical loop:
-## - Auto-shooting with Triple-Shot spread, Piercing, and permanent damage upgrades
-## - Exploder AoE chain-reaction explosions & Grenadier splash shells
-## - Mini-Boss spawning every 5 levels with Boss HP tracking
-## - Shield charges, falling soldier death corpses, floating popups, haptics & Mission events
+## Complete combat & mixed-lane tactical loop:
+## - Short upgradeable shooting range
+## - 120-unit overflow DMG scaling
+## - Recruited Big Soldiers (GiantSquadUnit) firing straight forward inside the squad
+## - Random-lane zombie packs, Exploder AoE chain reactions, Bosses & clear-all-enemies finish
+## - No gold earned in Endless mode
 
 signal kill_count_changed(total_kills: int)
 signal wave_changed(wave_number: int)
@@ -20,7 +21,7 @@ signal game_over(total_kills: int, wave_reached: int, run_gold: int)
 @export var bullet_muzzle_height: float = 0.92
 @export var bullet_muzzle_forward_z: float = -0.55
 
-@export var spawn_z: float = -88.0
+@export var spawn_z: float = -78.0
 @export var wave_duration: float = 16.0
 @export var min_spawn_interval: float = 0.48
 @export var soldier_collision_radius: float = 0.36
@@ -29,6 +30,7 @@ signal game_over(total_kills: int, wave_reached: int, run_gold: int)
 @onready var zombie_pool: ObjectPool = $ZombiePool
 
 var is_combat_active: bool = false
+var is_spawning_enabled: bool = false
 var total_kills: int = 0
 var current_wave: int = 1
 var run_gold: int = 0
@@ -53,6 +55,7 @@ var _missions: MissionManager
 var _level_cfg: LevelConfig
 var _damage_mult: float = 1.0
 var _gold_mult: float = 1.0
+var _shoot_range: float = 20.0
 var _fire_rate_mult: float = 1.0
 
 var _fire_timer: float = 0.0
@@ -76,15 +79,18 @@ func setup(
 	_missions = missions
 
 	if _spawner != null:
-		_spawner.giant_activated.connect(_on_giant_activated)
-		_spawner.giant_crossfire_shot.connect(_on_giant_crossfire_shot)
+		_spawner.giant_recruited.connect(_on_giant_recruited)
 		_spawner.barricade_broken_for_gold.connect(_on_barricade_broken_for_gold)
 
+	if _squad != null and _squad.formation != null:
+		_squad.formation.overflow_power_gained.connect(_on_overflow_power_gained)
 
-func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float) -> void:
+
+func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, shoot_range: float) -> void:
 	_level_cfg = level_cfg
 	_damage_mult = damage_mult
 	_gold_mult = gold_mult
+	_shoot_range = shoot_range
 	_fire_rate_mult = 1.0
 
 	triple_shot_timer = 0.0
@@ -106,17 +112,31 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float) -> 
 	_spawn_timer = 0.65
 	_wave_timer = 0.0
 	is_combat_active = true
+	is_spawning_enabled = true
 
 	if _spawner != null:
-		_spawner.start_run(level_cfg.gate_interval, level_cfg.giant_interval, level_cfg.difficulty, level_cfg.level_id)
+		_spawner.start_run(
+			level_cfg.gate_interval,
+			level_cfg.giant_interval,
+			level_cfg.difficulty,
+			level_cfg.level_id,
+			not level_cfg.is_endless
+		)
 
 	kill_count_changed.emit(total_kills)
 	wave_changed.emit(current_wave)
 	run_gold_changed.emit(run_gold)
 
 
+func stop_spawning() -> void:
+	is_spawning_enabled = false
+	if _spawner != null:
+		_spawner.stop_run()
+
+
 func stop_run(clear_world: bool = false) -> void:
 	is_combat_active = false
+	is_spawning_enabled = false
 	if _spawner != null:
 		_spawner.stop_run()
 		if clear_world:
@@ -129,6 +149,17 @@ func stop_run(clear_world: bool = false) -> void:
 			zombie_pool.release_all()
 
 
+func get_alive_enemy_count() -> int:
+	if zombie_pool == null:
+		return 0
+	var count := 0
+	for node in zombie_pool.get_active_nodes():
+		var z := node as ZombieUnit
+		if z != null and z.is_alive:
+			count += 1
+	return count
+
+
 func spawn_mini_boss() -> void:
 	if boss_already_spawned or zombie_pool == null or _level_cfg == null:
 		return
@@ -139,7 +170,8 @@ func spawn_mini_boss() -> void:
 	boss_already_spawned = true
 	var boss := node as ZombieUnit
 	var scroll_speed := _highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED
-	var spawn_pos := Vector3(HighwayConfig.RIGHT_LANE_X * 0.55, 0.0, -74.0)
+	var lane_x := HighwayConfig.get_lane_center_x((randi() % 3) as HighwayConfig.Lane)
+	var spawn_pos := Vector3(lane_x * 0.65, 0.0, -68.0)
 	boss.activate(zombie_pool, ZombieUnit.ZombieType.BOSS, spawn_pos, _level_cfg.difficulty, scroll_speed)
 	active_boss = boss
 	boss_spawned.emit(boss)
@@ -161,9 +193,12 @@ func _process(delta: float) -> void:
 	if piercing_timer > 0.0:
 		piercing_timer = maxf(0.0, piercing_timer - delta)
 
-	_update_wave_progression(delta)
-	_update_zombie_spawner(delta)
+	if is_spawning_enabled:
+		_update_wave_progression(delta)
+		_update_zombie_spawner(delta)
+
 	_update_auto_fire(delta)
+	_update_giant_squad_fire(delta)
 	_resolve_bullet_collisions()
 	_resolve_lane_object_interactions(delta)
 	_resolve_squad_zombie_collisions()
@@ -185,18 +220,20 @@ func _update_zombie_spawner(delta: float) -> void:
 	if _spawn_timer > 0.0:
 		return
 
-	var interval := maxf(min_spawn_interval, _level_cfg.base_spawn_interval - float(current_wave - 1) * 0.10)
+	var interval := maxf(min_spawn_interval, _level_cfg.base_spawn_interval - float(current_wave - 1) * 0.09)
 	_spawn_timer = interval * randf_range(0.85, 1.15)
 	_spawn_zombie_pack()
 
 
 func _spawn_zombie_pack() -> void:
 	var pack_size := mini(9, 2 + int(floor(float(current_wave) * 0.7)) + int(floor(_level_cfg.difficulty * 0.8)) + randi_range(0, 1))
-	var hp_mult := _level_cfg.difficulty * (1.0 + float(current_wave - 1) * 0.07)
+	var hp_mult := _level_cfg.difficulty * (1.0 + float(current_wave - 1) * 0.10)
 	var scroll_speed := _highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED
 
-	var spill_wave := 2 if _level_cfg.level_id >= 5 else 3
-	var spill_to_center := current_wave >= spill_wave and randf() < minf(0.48, 0.20 + float(current_wave - spill_wave) * 0.07)
+	# Pick random primary lane (and optional second random lane in Wave 2+) so enemies mix across all 3 lanes!
+	var lane_a := (randi() % 3) as HighwayConfig.Lane
+	var lane_b := ((int(lane_a) + randi_range(1, 2)) % 3) as HighwayConfig.Lane
+	var split_two_lanes := current_wave >= 2 and randf() < 0.45
 
 	for i in range(pack_size):
 		var node := zombie_pool.acquire()
@@ -205,14 +242,9 @@ func _spawn_zombie_pack() -> void:
 
 		var zombie := node as ZombieUnit
 		var z_type := _pick_zombie_type()
-
-		var lane_x_min := HighwayConfig.RIGHT_DIVIDER_X + 0.35
-		var lane_x_max := HighwayConfig.PLAYABLE_HALF_WIDTH - 0.35
-		if spill_to_center and (i % 2 == 0):
-			lane_x_min = HighwayConfig.LEFT_DIVIDER_X + 0.35
-			lane_x_max = HighwayConfig.RIGHT_DIVIDER_X - 0.35
-
-		var spawn_x := randf_range(lane_x_min, lane_x_max)
+		var chosen_lane := lane_b if (split_two_lanes and i % 2 == 1) else lane_a
+		var lane_center := HighwayConfig.get_lane_center_x(chosen_lane)
+		var spawn_x := clampf(lane_center + randf_range(-1.25, 1.25), -HighwayConfig.PLAYABLE_HALF_WIDTH + 0.35, HighwayConfig.PLAYABLE_HALF_WIDTH - 0.35)
 		var spawn_pos := Vector3(spawn_x, 0.0, spawn_z - randf_range(0.0, 5.5))
 		zombie.activate(zombie_pool, z_type, spawn_pos, hp_mult, scroll_speed)
 
@@ -243,6 +275,11 @@ func _pick_zombie_type() -> ZombieUnit.ZombieType:
 	return ZombieUnit.ZombieType.BASIC
 
 
+func _get_total_damage_mult() -> float:
+	var overflow_mult := _squad.formation.get_overflow_damage_multiplier() if (_squad != null and _squad.formation != null) else 1.0
+	return _damage_mult * overflow_mult
+
+
 func _update_auto_fire(delta: float) -> void:
 	if bullet_pool == null:
 		return
@@ -261,8 +298,9 @@ func _update_auto_fire(delta: float) -> void:
 	var pierce_cnt := 2 if piercing_timer > 0.0 else 0
 	var cap := (max_bullets_per_volley / 2) if is_triple else max_bullets_per_volley
 	var shots := mini(count, maxi(1, cap))
-	var damage_per_shot := base_bullet_damage * _damage_mult * (float(count) / float(shots))
+	var damage_per_shot := base_bullet_damage * _get_total_damage_mult() * (float(count) / float(shots))
 	var step := float(count) / float(shots)
+	var max_z := _squad.global_position.z - _shoot_range
 
 	var spread_dirs: Array[Vector3] = [Vector3.FORWARD]
 	if is_triple:
@@ -293,36 +331,74 @@ func _update_auto_fire(delta: float) -> void:
 				dir,
 				false,
 				pierce_cnt,
-				false
+				false,
+				max_z
 			)
 
 	if _audio != null:
 		_audio.play("shoot", -14.0, 0.10, 75)
 
 
-func _on_giant_activated(pedestal: GiantPedestal) -> void:
-	FloatingPopup.spawn(self, pedestal.position, "%s AKTYWNY!" % pedestal.get_archetype_name(), Color(1.0, 0.85, 0.25, 1.0), 96)
+func _update_giant_squad_fire(delta: float) -> void:
+	if bullet_pool == null or _squad == null or _squad.formation == null:
+		return
+
+	var giants := _squad.formation.get_giants()
+	if giants.is_empty():
+		return
+
+	var dmg_mult := _get_total_damage_mult()
+	var max_z := _squad.global_position.z - (_shoot_range * 1.18)
+
+	for g in giants:
+		if not is_instance_valid(g):
+			continue
+		g.fire_timer -= delta
+		if g.fire_timer > 0.0:
+			continue
+		g.fire_timer = maxf(0.08, g.get_fire_interval() / _fire_rate_mult)
+		g.flash_muzzle()
+
+		var node := bullet_pool.acquire()
+		if node == null or not (node is Bullet):
+			continue
+		var bullet := node as Bullet
+		var pos := g.global_position
+		var pierce := 4 if g.archetype == 2 else 0
+		var explosive := (g.archetype == 1)
+		bullet.activate(
+			bullet_pool,
+			Vector3(pos.x, 1.15, pos.z - 0.75),
+			g.get_shot_damage() * dmg_mult,
+			Vector3.FORWARD,
+			true,
+			pierce,
+			explosive,
+			max_z
+		)
+
+		if _audio != null:
+			_audio.play("minigun", -10.0, 0.12, 70)
+		if _camera != null:
+			_camera.add_shake(0.08)
+
+
+func _on_overflow_power_gained(added_pct: int, _total_pct: int) -> void:
+	if _squad != null and added_pct > 0:
+		FloatingPopup.spawn(self, _squad.position, "MAX 120! +%d%% DMG" % added_pct, Color(1.0, 0.85, 0.25, 1.0), 92)
+
+
+func _on_giant_recruited(pedestal: GiantPedestal, archetype: int) -> void:
+	if _squad != null and _squad.formation != null:
+		_squad.formation.add_giant_member(archetype, 14.0)
+	FloatingPopup.spawn(self, pedestal.position, "+%s W ODDZIALE!" % pedestal.get_archetype_name(), Color(1.0, 0.85, 0.25, 1.0), 96)
 	if _missions != null:
 		_missions.record_event("activate_giants", 1)
 	if _audio != null:
 		_audio.play("giant_activate", -3.0, 0.04, 150)
 		_audio.vibrate(55)
 	if _camera != null:
-		_camera.add_shake(0.35)
-
-
-func _on_giant_crossfire_shot(origin: Vector3, direction: Vector3, damage: float, pierce_count: int, explosive: bool) -> void:
-	if not is_combat_active or bullet_pool == null:
-		return
-	var node := bullet_pool.acquire()
-	if node == null or not (node is Bullet):
-		return
-	var bullet := node as Bullet
-	bullet.activate(bullet_pool, origin, damage * _damage_mult, direction, true, pierce_count, explosive)
-	if _audio != null:
-		_audio.play("minigun", -10.0, 0.12, 65)
-	if _camera != null:
-		_camera.add_shake(0.10)
+		_camera.add_shake(0.32)
 
 
 func _on_barricade_broken_for_gold(barricade: Barricade, amount: int) -> void:
@@ -332,6 +408,10 @@ func _on_barricade_broken_for_gold(barricade: Barricade, amount: int) -> void:
 
 
 func _add_run_gold(raw_amount: int, popup_pos: Vector3 = Vector3.ZERO) -> void:
+	# Endless mode awards NO gold to keep the upgrade economy balanced.
+	if _level_cfg != null and _level_cfg.is_endless:
+		return
+
 	var gained := maxi(1, int(round(float(raw_amount) * _gold_mult)))
 	run_gold += gained
 	run_gold_changed.emit(run_gold)
@@ -375,7 +455,7 @@ func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void
 		_missions.record_event("kill_zombies", 1)
 
 	if zombie.zombie_type == ZombieUnit.ZombieType.EXPLODER:
-		var splash := 6.5 * (_level_cfg.difficulty if _level_cfg != null else 1.0)
+		var splash := 12.0 * (_level_cfg.difficulty if _level_cfg != null else 1.0)
 		_trigger_aoe_explosion(zombie.position, 4.2, splash, explosion_depth)
 	elif zombie.zombie_type == ZombieUnit.ZombieType.BOSS:
 		boss_killed = true
@@ -445,12 +525,12 @@ func _resolve_bullet_collisions() -> void:
 					hit_and_stopped = true
 					break
 
-		if hit_and_stopped or bullet.is_crossfire or _spawner == null:
+		if hit_and_stopped or _spawner == null:
 			continue
 
-		# 2. Player Bullets vs Approaching Giant Pedestals (Left lane)
+		# 2. Bullets vs Approaching Recruitable Giant Pedestals (any lane!)
 		for giant in _spawner.giants:
-			if not is_instance_valid(giant) or giant.state != GiantPedestal.State.APPROACHING:
+			if not is_instance_valid(giant) or giant.is_recruited:
 				continue
 			var dz := bz - giant.position.z
 			if absf(dz) > 1.8:
@@ -466,7 +546,7 @@ func _resolve_bullet_collisions() -> void:
 		if hit_and_stopped:
 			continue
 
-		# 3. Player Bullets vs Shootable Modifier Gates (Red -> Blue flip!)
+		# 3. Bullets vs Shootable Modifier Gates (Red -> Blue flip!)
 		for gate in _spawner.gates:
 			if not is_instance_valid(gate) or gate.consumed or not gate.shootable:
 				continue
@@ -484,7 +564,7 @@ func _resolve_bullet_collisions() -> void:
 		if hit_and_stopped:
 			continue
 
-		# 4. Player Bullets vs Destructible Barricades
+		# 4. Bullets vs Destructible Barricades
 		for bar in _spawner.barricades:
 			if not is_instance_valid(bar) or not bar.is_intact:
 				continue
@@ -507,7 +587,7 @@ func _resolve_lane_object_interactions(delta: float) -> void:
 	var sz := _squad.position.z
 	var squad_half_w := _squad.formation.get_half_width()
 
-	# 1. Gold Ore Pickups (with magnetic pull)
+	# 1. Gold Ore Pickups
 	for gold in _spawner.golds:
 		if not is_instance_valid(gold) or gold.collected:
 			continue
@@ -544,12 +624,12 @@ func _resolve_lane_object_interactions(delta: float) -> void:
 				_apply_gate_effect(gate)
 				gate.queue_free()
 
-	# 4. Giant Pedestal Gold Auto-Activation
+	# 4. Giant Pedestal Gold Auto-Recruitment (non-Endless)
 	for giant in _spawner.giants:
-		if not is_instance_valid(giant) or giant.state != GiantPedestal.State.APPROACHING:
+		if not is_instance_valid(giant) or giant.is_recruited:
 			continue
-		if absf(giant.position.z - sz) <= 2.6 and absf(sx - giant.position.x) <= (2.4 + squad_half_w):
-			var spent := giant.try_activate_with_gold(run_gold)
+		if absf(giant.position.z - sz) <= 2.4 and absf(sx - giant.position.x) <= (2.1 + squad_half_w):
+			var spent := giant.try_recruit_with_gold(run_gold)
 			if spent > 0:
 				run_gold -= spent
 				run_gold_changed.emit(run_gold)
@@ -669,11 +749,11 @@ func _resolve_squad_zombie_collisions() -> void:
 				var loss := 1
 				if zombie.zombie_type == ZombieUnit.ZombieType.EXPLODER:
 					loss = 2
-					_trigger_aoe_explosion(zombie.position, 4.2, 6.0, 0)
+					_trigger_aoe_explosion(zombie.position, 4.2, 10.0, 0)
 					zombie.kill()
 				elif zombie.zombie_type == ZombieUnit.ZombieType.BOSS:
 					loss = 3
-					zombie.position.z -= 4.5 # Boss slams and knocks back to keep fighting!
+					zombie.position.z -= 4.5
 					if _camera != null:
 						_camera.add_shake(0.6)
 					if _audio != null:
@@ -690,6 +770,7 @@ func _resolve_squad_zombie_collisions() -> void:
 
 func _trigger_game_over() -> void:
 	is_combat_active = false
+	is_spawning_enabled = false
 	if _spawner != null:
 		_spawner.stop_run()
 	game_over.emit(total_kills, current_wave, run_gold)

@@ -59,7 +59,7 @@ static func get_level(level_id_in: int) -> LevelConfig:
 	cfg.gate_interval = maxf(4.4, 6.0 - minf(step * 0.04, 1.4)) + rng.randf_range(-0.25, 0.25)
 	cfg.giant_interval = maxf(12.5, 17.5 - minf(step * 0.10, 4.5)) + rng.randf_range(-0.6, 0.6)
 
-	cfg.victory_bonus_gold = 25 + cfg.level_id * 8 + (45 if cfg.has_boss else 0)
+	cfg.victory_bonus_gold = 18 + cfg.level_id * 5 + (35 if cfg.has_boss else 0)
 	return cfg
 
 

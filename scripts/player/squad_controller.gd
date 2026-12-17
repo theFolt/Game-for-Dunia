@@ -113,7 +113,11 @@ func _on_soldier_count_changed(new_count: int) -> void:
 
 func _update_count_badge(count: int) -> void:
 	if count_badge != null:
-		count_badge.text = str(count)
+		var bonus_pct := formation.get_overflow_damage_percent() if formation != null else 0
+		if bonus_pct > 0:
+			count_badge.text = "%d (+%d%% DMG)" % [count, bonus_pct]
+		else:
+			count_badge.text = str(count)
 		count_badge.visible = count > 0
 
 

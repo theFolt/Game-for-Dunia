@@ -58,6 +58,7 @@ enum GameState {
 @onready var upg_gold_label: Label = %UpgGoldLabel
 @onready var btn_upg_squad: Button = %BtnUpgSquad
 @onready var btn_upg_damage: Button = %BtnUpgDamage
+@onready var btn_upg_range: Button = %BtnUpgRange
 @onready var btn_upg_gold: Button = %BtnUpgGold
 
 @onready var missions_panel: Control = %MissionsPanel
@@ -181,15 +182,17 @@ func _process(delta: float) -> void:
 
 	_update_hud()
 
-	# Campaign stage completion & Mini-Boss trigger
+	# Campaign stage completion: stop spawning at target distance, then finish ONLY when ALL enemies are dead!
 	if _current_level != null and not _current_level.is_endless and highway != null and combat != null:
-		if _current_level.has_boss:
-			if not combat.boss_already_spawned and highway.distance_traveled >= _current_level.target_distance * 0.85:
-				combat.spawn_mini_boss()
-			elif combat.boss_killed:
+		if _current_level.has_boss and not combat.boss_already_spawned and highway.distance_traveled >= _current_level.target_distance * 0.85:
+			combat.spawn_mini_boss()
+
+		if highway.distance_traveled >= _current_level.target_distance:
+			if combat.is_spawning_enabled:
+				combat.stop_spawning()
+			var boss_ok := (not _current_level.has_boss) or combat.boss_killed
+			if boss_ok and combat.get_alive_enemy_count() == 0:
 				_trigger_victory()
-		elif highway.distance_traveled >= _current_level.target_distance:
-			_trigger_victory()
 
 
 func _hide_all_modals() -> void:
@@ -218,6 +221,7 @@ func _enter_menu() -> void:
 		squad.set_process(false)
 		squad.set_process_unhandled_input(false)
 		if squad.formation != null:
+			squad.formation.reset_run_bonuses()
 			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 6
 			squad.formation.set_soldier_count(start_cnt, true)
 
@@ -266,13 +270,15 @@ func _start_run_with_config(cfg: LevelConfig) -> void:
 		squad.set_process(true)
 		squad.set_process_unhandled_input(true)
 		if squad.formation != null:
+			squad.formation.reset_run_bonuses()
 			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 6
 			squad.formation.set_soldier_count(start_cnt, true)
 
 	if combat != null:
 		var dmg_mult := save_manager.get_damage_multiplier() if save_manager != null else 1.0
 		var gold_mult := save_manager.get_gold_multiplier() if save_manager != null else 1.0
-		combat.start_run(_current_level, dmg_mult, gold_mult)
+		var shoot_range := save_manager.get_shoot_range() if save_manager != null else 20.0
+		combat.start_run(_current_level, dmg_mult, gold_mult, shoot_range)
 
 	_update_hud()
 
@@ -328,10 +334,12 @@ func _on_combat_game_over(total_kills: int, wave_reached: int, run_gold: int) ->
 		squad.set_process_unhandled_input(false)
 
 	var dist := int(highway.distance_traveled) if highway != null else 0
+	var is_endless := _current_level != null and _current_level.is_endless
 	if save_manager != null:
-		save_manager.add_gold(run_gold)
-		if _current_level != null and _current_level.is_endless:
+		if is_endless:
 			save_manager.record_endless_result(total_kills, dist)
+		else:
+			save_manager.add_gold(run_gold)
 
 	if audio_manager != null:
 		audio_manager.play("defeat", -4.0, 0.0, 200)
@@ -341,10 +349,15 @@ func _on_combat_game_over(total_kills: int, wave_reached: int, run_gold: int) ->
 		end_title.text = "PORAŻKA"
 		end_title.add_theme_color_override("font_color", Color(1.0, 0.35, 0.38, 1.0))
 	if end_summary != null:
-		end_summary.text = "%s (Fala %d)\nPokonane zombie: %d   |   Dystans: %d m\nZachowane złoto: +%d" % [
-			_current_level.title if _current_level != null else "Bieg",
-			wave_reached, total_kills, dist, run_gold
-		]
+		if is_endless:
+			end_summary.text = "ENDLESS (Fala %d)\nPokonane zombie: %d   |   Dystans: %d m\nTryb Endless: gra o rekord (bez złota)" % [
+				wave_reached, total_kills, dist
+			]
+		else:
+			end_summary.text = "%s (Fala %d)\nPokonane zombie: %d   |   Dystans: %d m\nZachowane złoto: +%d" % [
+				_current_level.title if _current_level != null else "Bieg",
+				wave_reached, total_kills, dist, run_gold
+			]
 	if btn_end_primary != null:
 		btn_end_primary.text = "SPRÓBUJ PONOWNIE"
 	if end_panel != null:
@@ -386,12 +399,15 @@ func _update_hud() -> void:
 	if progress_label != null:
 		if _current_level.is_endless:
 			progress_label.text = "ENDLESS  •  %d m  •  Fala %d" % [int(dist), combat.current_wave if combat != null else 1]
+		elif combat != null and not combat.is_spawning_enabled:
+			var rem := combat.get_alive_enemy_count()
+			progress_label.text = "WYCZYŚĆ HORDĘ! (Pozostało: %d)" % rem
 		else:
 			var pct := int(clampf(dist / maxf(1.0, _current_level.target_distance), 0.0, 1.0) * 100.0)
 			progress_label.text = "%s  •  %d%%" % [_current_level.title, pct]
 
 	if hud_gold_label != null and combat != null:
-		hud_gold_label.text = "%d" % combat.run_gold
+		hud_gold_label.text = "—" if _current_level.is_endless else "%d" % combat.run_gold
 
 	if hud_fps_label != null and save_manager != null:
 		hud_fps_label.visible = save_manager.show_fps
@@ -409,12 +425,15 @@ func _update_hud() -> void:
 	elif boss_bar_container != null:
 		boss_bar_container.visible = false
 
-	# Contextual status pills (Giant timer, Power-Up timer, Shield)
-	if giant_pill != null and lane_spawner != null:
-		var active_g := lane_spawner.get_active_giant()
-		if active_g != null:
+	# Contextual status pills (Giant squad units, Power-Up timer, Shield)
+	if giant_pill != null and squad != null and squad.formation != null:
+		var squad_giants := squad.formation.get_giants()
+		if not squad_giants.is_empty():
+			var max_t := 0.0
+			for g in squad_giants:
+				max_t = maxf(max_t, g.time_remaining)
 			giant_pill.visible = true
-			giant_pill.text = " %s: %.1fs " % [active_g.get_archetype_name(), active_g.get_active_time_remaining()]
+			giant_pill.text = " GIGANT x%d: %.1fs " % [squad_giants.size(), max_t]
 		else:
 			giant_pill.visible = false
 
@@ -479,6 +498,13 @@ func _refresh_menu_ui() -> void:
 			save_manager.upgrade_damage, int((save_manager.upgrade_damage + 1) * 20), cost
 		]
 		btn_upg_damage.disabled = not save_manager.can_afford_upgrade("damage")
+
+	if btn_upg_range != null:
+		var cost := save_manager.get_upgrade_cost("range")
+		var cur_r := save_manager.get_shoot_range()
+		var next_r := minf(68.0, cur_r + 3.5)
+		btn_upg_range.text = "ZASIĘG STRZAŁU (%.0fm → %.0fm)  •  %d zł" % [cur_r, next_r, cost]
+		btn_upg_range.disabled = (cur_r >= 68.0) or (not save_manager.can_afford_upgrade("range"))
 
 	if btn_upg_gold != null:
 		var cost := save_manager.get_upgrade_cost("gold_value")
@@ -690,6 +716,13 @@ func _on_btn_upg_squad_pressed() -> void:
 
 func _on_btn_upg_damage_pressed() -> void:
 	if save_manager != null and save_manager.buy_upgrade("damage"):
+		if audio_manager != null:
+			audio_manager.play("gate_good", -5.0, 0.05, 50)
+			audio_manager.vibrate(25)
+
+
+func _on_btn_upg_range_pressed() -> void:
+	if save_manager != null and save_manager.buy_upgrade("range"):
 		if audio_manager != null:
 			audio_manager.play("gate_good", -5.0, 0.05, 50)
 			audio_manager.vibrate(25)

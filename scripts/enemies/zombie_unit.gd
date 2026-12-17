@@ -55,28 +55,28 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 
 	match type:
 		ZombieType.BASIC:
-			max_hp = 2.0 * hp_multiplier
-			move_speed = 7.2
+			max_hp = 7.0 * hp_multiplier
+			move_speed = 6.8
 			hit_radius = 0.55
 			_configure_visual(ZombieType.BASIC, Vector2(0, 116), 0.0068, 1.0)
 		ZombieType.RUNNER:
-			max_hp = 1.0 * hp_multiplier
-			move_speed = 11.5
+			max_hp = 4.0 * hp_multiplier
+			move_speed = 10.6
 			hit_radius = 0.50
 			_configure_visual(ZombieType.RUNNER, Vector2(0, 116), 0.0064, 0.92)
 		ZombieType.TANK:
-			max_hp = 11.0 * hp_multiplier
-			move_speed = 4.6
+			max_hp = 42.0 * hp_multiplier
+			move_speed = 4.4
 			hit_radius = 0.90
 			_configure_visual(ZombieType.TANK, Vector2(0, 148), 0.0080, 1.55)
 		ZombieType.EXPLODER:
-			max_hp = 4.0 * hp_multiplier
-			move_speed = 6.4
+			max_hp = 16.0 * hp_multiplier
+			move_speed = 6.0
 			hit_radius = 0.70
 			_configure_visual(ZombieType.EXPLODER, Vector2(0, 116), 0.0074, 1.2)
 		ZombieType.BOSS:
-			max_hp = 65.0 * hp_multiplier
-			move_speed = 2.6
+			max_hp = 240.0 * hp_multiplier
+			move_speed = 2.4
 			hit_radius = 1.55
 			_configure_visual(ZombieType.TANK, Vector2(0, 148), 0.0135, 2.6)
 

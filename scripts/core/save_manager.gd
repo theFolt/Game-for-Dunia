@@ -16,9 +16,10 @@ var best_endless_distance: int = 0
 var missions_completed_total: int = 0
 var active_missions: Array = []
 
-# Permanent upgrades
+# Permanent upgrades (4 tracks: Squad, Damage, Range, Gold Value)
 var upgrade_start_squad: int = 0
 var upgrade_damage: int = 0
+var upgrade_range: int = 0
 var upgrade_gold_value: int = 0
 
 # Player settings
@@ -47,24 +48,38 @@ func get_damage_multiplier() -> float:
 	return 1.0 + float(upgrade_damage) * 0.20
 
 
+func get_shoot_range() -> float:
+	# Starts short (20 m) and grows +3.5 m per Range upgrade level (capped at 68 m).
+	return minf(68.0, 20.0 + float(upgrade_range) * 3.5)
+
+
 func get_gold_multiplier() -> float:
 	return 1.0 + float(upgrade_gold_value) * 0.25
 
 
 func get_upgrade_cost(upgrade_key: String) -> int:
+	# Much steeper, long-term upgrade economy.
 	var lvl := 0
-	var base := 25
+	var base := 100
+	var growth := 1.82
 	match upgrade_key:
 		"start_squad":
 			lvl = upgrade_start_squad
-			base = 30
+			base = 110
+			growth = 1.85
 		"damage":
 			lvl = upgrade_damage
-			base = 25
+			base = 90
+			growth = 1.80
+		"range":
+			lvl = upgrade_range
+			base = 95
+			growth = 1.80
 		"gold_value":
 			lvl = upgrade_gold_value
-			base = 25
-	return int(round(float(base) * pow(1.50, float(lvl))))
+			base = 125
+			growth = 1.90
+	return int(round(float(base) * pow(growth, float(lvl))))
 
 
 func can_afford_upgrade(upgrade_key: String) -> bool:
@@ -72,7 +87,12 @@ func can_afford_upgrade(upgrade_key: String) -> bool:
 
 
 func has_affordable_upgrade() -> bool:
-	return can_afford_upgrade("start_squad") or can_afford_upgrade("damage") or can_afford_upgrade("gold_value")
+	return (
+		can_afford_upgrade("start_squad")
+		or can_afford_upgrade("damage")
+		or can_afford_upgrade("range")
+		or can_afford_upgrade("gold_value")
+	)
 
 
 func buy_upgrade(upgrade_key: String) -> bool:
@@ -86,6 +106,8 @@ func buy_upgrade(upgrade_key: String) -> bool:
 			upgrade_start_squad += 1
 		"damage":
 			upgrade_damage += 1
+		"range":
+			upgrade_range += 1
 		"gold_value":
 			upgrade_gold_value += 1
 		_:
@@ -128,6 +150,7 @@ func reset_progress() -> void:
 	active_missions.clear()
 	upgrade_start_squad = 0
 	upgrade_damage = 0
+	upgrade_range = 0
 	upgrade_gold_value = 0
 	save_data()
 	data_changed.emit()
@@ -144,6 +167,7 @@ func save_data() -> void:
 		"active_missions": active_missions,
 		"upgrade_start_squad": upgrade_start_squad,
 		"upgrade_damage": upgrade_damage,
+		"upgrade_range": upgrade_range,
 		"upgrade_gold_value": upgrade_gold_value,
 		"is_muted": is_muted,
 		"sfx_volume": sfx_volume,
@@ -182,6 +206,7 @@ func load_data() -> void:
 		active_missions = saved_m
 	upgrade_start_squad = maxi(0, int(d.get("upgrade_start_squad", 0)))
 	upgrade_damage = maxi(0, int(d.get("upgrade_damage", 0)))
+	upgrade_range = maxi(0, int(d.get("upgrade_range", 0)))
 	upgrade_gold_value = maxi(0, int(d.get("upgrade_gold_value", 0)))
 	is_muted = bool(d.get("is_muted", false))
 	sfx_volume = clampf(float(d.get("sfx_volume", 0.85)), 0.0, 1.0)

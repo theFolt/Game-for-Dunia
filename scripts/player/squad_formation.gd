@@ -1,21 +1,25 @@
 class_name SquadFormation
 extends Node3D
-## Manages the list of active soldiers and computes their compact cluster positions.
-##
-## Defaults to 6 starting soldiers arranged in a clean 2x3 grid (3 columns x 2 rows)
-## and automatically expands into a tight centered cluster as the squad grows.
+## Manages normal soldiers (capped at 120 for 60 FPS), converts any units
+## gained past 120 into permanent-for-run DMG bonus, and hosts recruited
+## Big Soldiers (GiantSquadUnit) inside the squad formation.
 
 signal soldier_count_changed(new_count: int)
+signal overflow_power_gained(added_pct: int, total_pct: int)
 
 @export var soldier_scene: PackedScene
 @export var starting_soldiers: int = 6
 @export var max_soldiers: int = 120
+@export var max_giants_in_squad: int = 4
 @export var column_spacing: float = 0.72
 @export var row_spacing: float = 0.78
 @export var max_columns: int = 7
 @export var soldier_radius: float = 0.30
 
+var overflow_damage_bonus: float = 0.0
+
 var _soldiers: Array[SoldierUnit] = []
+var _giants: Array[GiantSquadUnit] = []
 var _current_half_width: float = 0.0
 
 
@@ -31,8 +35,68 @@ func get_soldiers() -> Array[SoldierUnit]:
 	return _soldiers
 
 
+func get_giants() -> Array[GiantSquadUnit]:
+	_giants = _giants.filter(func(g: GiantSquadUnit) -> bool: return is_instance_valid(g))
+	return _giants
+
+
 func get_half_width() -> float:
 	return _current_half_width
+
+
+func get_overflow_damage_multiplier() -> float:
+	return 1.0 + overflow_damage_bonus
+
+
+func get_overflow_damage_percent() -> int:
+	return int(round(overflow_damage_bonus * 100.0))
+
+
+func reset_run_bonuses() -> void:
+	overflow_damage_bonus = 0.0
+	clear_giants()
+
+
+func clear_giants() -> void:
+	for g in _giants:
+		if is_instance_valid(g):
+			g.queue_free()
+	_giants.clear()
+
+
+func add_giant_member(archetype: int, duration: float = 14.0) -> GiantSquadUnit:
+	_giants = _giants.filter(func(g: GiantSquadUnit) -> bool: return is_instance_valid(g))
+	if _giants.size() >= max_giants_in_squad:
+		# Refresh oldest giant's timer and upgrade its archetype
+		var oldest := _giants[0]
+		oldest.setup(archetype, duration)
+		return oldest
+
+	var g := GiantSquadUnit.new()
+	g.name = "GiantSquad_%d" % (_giants.size() + 1)
+	add_child(g)
+	g.setup(archetype, duration)
+	g.expired.connect(_on_giant_expired)
+	_giants.append(g)
+	_layout_giants()
+	return g
+
+
+func _on_giant_expired(unit: GiantSquadUnit) -> void:
+	_giants.erase(unit)
+	_layout_giants()
+
+
+func _layout_giants() -> void:
+	_giants = _giants.filter(func(g: GiantSquadUnit) -> bool: return is_instance_valid(g))
+	var n := _giants.size()
+	if n == 0:
+		return
+	var spacing := 1.45
+	for i in range(n):
+		var x := (float(i) - float(n - 1) * 0.5) * spacing
+		# Place Big Soldiers slightly in front/flanks so they're clearly visible firing forward!
+		_giants[i].target_local_position = Vector3(x, 0.0, -0.85)
 
 
 func add_soldiers(amount: int) -> void:
@@ -48,6 +112,13 @@ func remove_soldiers(amount: int) -> void:
 
 
 func set_soldier_count(target_count: int, snap_positions: bool = false) -> void:
+	# Convert any units beyond 120 into squad DMG bonus so the player never stops scaling!
+	if target_count > max_soldiers:
+		var overflow := target_count - max_soldiers
+		var added := float(overflow) * 0.025 # +2.5% DMG per overflow soldier
+		overflow_damage_bonus += added
+		overflow_power_gained.emit(int(round(added * 100.0)), get_overflow_damage_percent())
+
 	var clamped_count := clampi(target_count, 0, max_soldiers)
 
 	while _soldiers.size() < clamped_count:
@@ -87,7 +158,6 @@ func _recalculate_formation(snap_positions: bool = false) -> void:
 		_current_half_width = 0.0
 		return
 
-	# For 6 starting soldiers this yields 3 columns x 2 rows (clean 2x3 formation).
 	var cols := _compute_columns_for_count(count)
 	var rows := ceili(float(count) / float(cols))
 	var max_abs_x := 0.0
@@ -96,7 +166,6 @@ func _recalculate_formation(snap_positions: bool = false) -> void:
 		var row := i / cols
 		var col := i % cols
 
-		# Center the last row if it is not completely full.
 		var items_in_row := cols
 		if row == rows - 1:
 			var remainder := count % cols
@@ -106,7 +175,6 @@ func _recalculate_formation(snap_positions: bool = false) -> void:
 		var x := (float(col) - float(items_in_row - 1) * 0.5) * column_spacing
 		var z := (float(row) - float(rows - 1) * 0.5) * row_spacing
 
-		# Subtle alternating stagger on larger squads for a denser, organic cluster.
 		if count > 6 and (row % 2 == 1) and items_in_row < max_columns:
 			x += column_spacing * 0.15
 
@@ -127,5 +195,4 @@ func _compute_columns_for_count(count: int) -> int:
 		return 2
 	if count <= 6:
 		return 3
-	# Grow width gently with square root, capped so the squad fits cleanly on the highway.
 	return mini(max_columns, ceili(sqrt(float(count) * 1.25)))

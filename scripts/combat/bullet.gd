@@ -49,7 +49,8 @@ func activate(
 	direction: Vector3 = Vector3.FORWARD,
 	crossfire: bool = false,
 	pierce_count: int = 0,
-	explosive: bool = false
+	explosive: bool = false,
+	max_range_z: float = -22.0
 ) -> void:
 	_ensure_materials()
 	_pool = pool
@@ -58,6 +59,7 @@ func activate(
 	is_crossfire = crossfire
 	is_explosive = explosive
 	pierce_remaining = pierce_count
+	max_distance_z = max_range_z
 	hit_targets.clear()
 
 	var dir := direction.normalized()

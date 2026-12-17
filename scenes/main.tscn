@@ -35,7 +35,7 @@ ambient_light_energy = 0.72
 tonemap_mode = 2
 fog_enabled = true
 fog_light_color = Color(0.26, 0.36, 0.48, 1)
-fog_density = 0.0085
+fog_density = 0.0155
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
 bg_color = Color(0.06, 0.09, 0.15, 0.8)
@@ -143,9 +143,9 @@ shadow_enabled = true
 
 [node name="Camera3D" type="Camera3D" parent="."]
 unique_name_in_owner = true
-transform = Transform3D(1, 0, 0, 0, 0.788011, 0.615661, 0, -0.615661, 0.788011, 0, 12, 11.5)
+transform = Transform3D(1, 0, 0, 0, 0.731354, 0.681998, 0, -0.681998, 0.731354, 0, 8.8, 7.6)
 keep_aspect = 0
-fov = 62.0
+fov = 68.0
 far = 260.0
 script = ExtResource("5_cam")
 
@@ -436,7 +436,7 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.9, 0.95, 1, 0.92)
 theme_override_font_sizes/font_size = 24
-text = "Lewy: Gigant  •  Środek: Bramki i Złoto  •  Prawy: Horda"
+text = "3 pasy  •  Bramki, Giganci i Horda na losowych pasach!"
 horizontal_alignment = 1
 
 [node name="BottomDock" type="PanelContainer" parent="UI/RootControl/MainMenuPanel"]
@@ -588,6 +588,25 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "OBRAŻENIA"
+
+[node name="RowRange" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowRange"]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+texture = ExtResource("16_soldier_icon")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BtnUpgRange" type="Button" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowRange"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "ZASIĘG STRZAŁU"
 
 [node name="RowGold" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
 layout_mode = 2
@@ -979,6 +998,7 @@ text = "MENU / ULEPSZENIA"
 [connection signal="pressed" from="UI/RootControl/MainMenuPanel/BottomDock/VBox/ActionsRow/BtnEndless" to="." method="_on_btn_endless_pressed"]
 [connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowSquad/BtnUpgSquad" to="." method="_on_btn_upg_squad_pressed"]
 [connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowDamage/BtnUpgDamage" to="." method="_on_btn_upg_damage_pressed"]
+[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowRange/BtnUpgRange" to="." method="_on_btn_upg_range_pressed"]
 [connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowGold/BtnUpgGold" to="." method="_on_btn_upg_gold_pressed"]
 [connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/BtnCloseUpgrades" to="." method="_on_btn_close_upgrades_pressed"]
 [connection signal="pressed" from="UI/RootControl/MissionsPanel/Card/VBox/BtnCloseMissions" to="." method="_on_btn_close_missions_pressed"]
