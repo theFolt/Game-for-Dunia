@@ -1,19 +1,24 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=21 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1_gm"]
-[ext_resource type="Script" path="res://scripts/environment/infinite_highway.gd" id="2_hwy"]
-[ext_resource type="PackedScene" path="res://scenes/environment/highway_segment.tscn" id="3_seg"]
-[ext_resource type="PackedScene" path="res://scenes/player/squad.tscn" id="4_squad"]
-[ext_resource type="Script" path="res://scripts/combat/combat_manager.gd" id="5_combat"]
-[ext_resource type="Script" path="res://scripts/core/object_pool.gd" id="6_pool"]
-[ext_resource type="PackedScene" path="res://scenes/combat/bullet.tscn" id="7_bullet"]
-[ext_resource type="PackedScene" path="res://scenes/enemies/zombie.tscn" id="8_zombie"]
+[ext_resource type="Script" path="res://scripts/core/save_manager.gd" id="2_save"]
+[ext_resource type="Script" path="res://scripts/core/audio_manager.gd" id="3_audio"]
+[ext_resource type="Script" path="res://scripts/core/camera_controller.gd" id="4_cam"]
+[ext_resource type="Script" path="res://scripts/environment/infinite_highway.gd" id="5_hwy"]
+[ext_resource type="PackedScene" path="res://scenes/environment/highway_segment.tscn" id="6_seg"]
+[ext_resource type="PackedScene" path="res://scenes/player/squad.tscn" id="7_squad"]
+[ext_resource type="Script" path="res://scripts/world/lane_object_spawner.gd" id="8_lane"]
+[ext_resource type="Script" path="res://scripts/combat/combat_manager.gd" id="9_combat"]
+[ext_resource type="Script" path="res://scripts/core/object_pool.gd" id="10_pool"]
+[ext_resource type="PackedScene" path="res://scenes/combat/bullet.tscn" id="11_bullet"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/zombie.tscn" id="12_zombie"]
+[ext_resource type="Texture2D" path="res://assets/backgrounds/city_highway_bg.jpg" id="13_bg"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
-sky_top_color = Color(0.12, 0.19, 0.32, 1)
-sky_horizon_color = Color(0.36, 0.45, 0.56, 1)
-ground_bottom_color = Color(0.11, 0.14, 0.2, 1)
-ground_horizon_color = Color(0.32, 0.4, 0.5, 1)
+sky_top_color = Color(0.08, 0.14, 0.25, 1)
+sky_horizon_color = Color(0.28, 0.39, 0.51, 1)
+ground_bottom_color = Color(0.08, 0.11, 0.17, 1)
+ground_horizon_color = Color(0.24, 0.34, 0.45, 1)
 
 [sub_resource type="Sky" id="Sky_env"]
 sky_material = SubResource("ProceduralSkyMaterial_sky")
@@ -22,41 +27,63 @@ sky_material = SubResource("ProceduralSkyMaterial_sky")
 background_mode = 2
 sky = SubResource("Sky_env")
 ambient_light_source = 3
-ambient_light_energy = 0.7
+ambient_light_energy = 0.72
 tonemap_mode = 2
 fog_enabled = true
-fog_light_color = Color(0.34, 0.42, 0.53, 1)
+fog_light_color = Color(0.26, 0.36, 0.48, 1)
 fog_density = 0.0085
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.08, 0.11, 0.16, 0.72)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-content_margin_left = 18.0
-content_margin_top = 12.0
-content_margin_right = 18.0
-content_margin_bottom = 12.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
+bg_color = Color(0.07, 0.1, 0.16, 0.78)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+content_margin_left = 20.0
+content_margin_top = 14.0
+content_margin_right = 20.0
+content_margin_bottom = 14.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gameover"]
-bg_color = Color(0.07, 0.09, 0.14, 0.92)
-border_width_left = 3
-border_width_top = 3
-border_width_right = 3
-border_width_bottom = 3
-border_color = Color(0.92, 0.28, 0.32, 0.9)
-corner_radius_top_left = 20
-corner_radius_top_right = 20
-corner_radius_bottom_right = 20
-corner_radius_bottom_left = 20
-content_margin_left = 32.0
-content_margin_top = 32.0
-content_margin_right = 32.0
-content_margin_bottom = 32.0
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.06, 0.09, 0.15, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.32, 0.68, 0.96, 0.7)
+corner_radius_top_left = 22
+corner_radius_top_right = 22
+corner_radius_bottom_right = 22
+corner_radius_bottom_left = 22
+content_margin_left = 30.0
+content_margin_top = 28.0
+content_margin_right = 30.0
+content_margin_bottom = 28.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_start_btn"]
+bg_color = Color(0.16, 0.72, 0.42, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prog_fill"]
+bg_color = Color(0.24, 0.78, 1, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_gm")
+
+[node name="SaveManager" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2_save")
+
+[node name="AudioManager" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3_audio")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_main")
@@ -67,119 +94,248 @@ light_energy = 1.15
 shadow_enabled = true
 
 [node name="Camera3D" type="Camera3D" parent="."]
+unique_name_in_owner = true
 transform = Transform3D(1, 0, 0, 0, 0.788011, 0.615661, 0, -0.615661, 0.788011, 0, 12, 11.5)
 keep_aspect = 0
 fov = 62.0
 far = 260.0
+script = ExtResource("4_cam")
 
 [node name="InfiniteHighway" type="Node3D" parent="."]
 unique_name_in_owner = true
-script = ExtResource("2_hwy")
-segment_scene = ExtResource("3_seg")
+script = ExtResource("5_hwy")
+segment_scene = ExtResource("6_seg")
 
-[node name="Squad" parent="." instance=ExtResource("4_squad")]
+[node name="Squad" parent="." instance=ExtResource("7_squad")]
 unique_name_in_owner = true
+
+[node name="LaneObjectSpawner" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("8_lane")
 
 [node name="CombatManager" type="Node3D" parent="."]
 unique_name_in_owner = true
-script = ExtResource("5_combat")
+script = ExtResource("9_combat")
 
 [node name="BulletPool" type="Node3D" parent="CombatManager"]
-script = ExtResource("6_pool")
-pooled_scene = ExtResource("7_bullet")
-initial_size = 180
+script = ExtResource("10_pool")
+pooled_scene = ExtResource("11_bullet")
+initial_size = 200
 
 [node name="ZombiePool" type="Node3D" parent="CombatManager"]
-script = ExtResource("6_pool")
-pooled_scene = ExtResource("8_zombie")
-initial_size = 140
+script = ExtResource("10_pool")
+pooled_scene = ExtResource("12_zombie")
+initial_size = 150
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="UI" type="CanvasLayer" parent="."]
 
-[node name="TopPanel" type="PanelContainer" parent="HUD"]
+[node name="TopPanel" type="PanelContainer" parent="UI"]
+unique_name_in_owner = true
+visible = false
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 24.0
 offset_top = 24.0
 offset_right = -24.0
-offset_bottom = 152.0
+offset_bottom = 206.0
 grow_horizontal = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
-[node name="VBox" type="VBoxContainer" parent="HUD/TopPanel"]
+[node name="VBox" type="VBoxContainer" parent="UI/TopPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 10
 
-[node name="StatsLabel" type="Label" parent="HUD/TopPanel/VBox"]
+[node name="HeaderRow" type="HBoxContainer" parent="UI/TopPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HudGoldLabel" type="Label" parent="UI/TopPanel/VBox/HeaderRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.84, 0.26, 1)
+theme_override_font_sizes/font_size = 32
+text = "ZŁOTO: 0"
+
+[node name="BtnMuteHud" type="Button" parent="UI/TopPanel/VBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "🔊"
+
+[node name="BtnMenuHud" type="Button" parent="UI/TopPanel/VBox/HeaderRow"]
+custom_minimum_size = Vector2(120, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "MENU"
+
+[node name="ProgressBar" type="ProgressBar" parent="UI/TopPanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 26)
+layout_mode = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_prog_fill")
+show_percentage = false
+
+[node name="ProgressLabel" type="Label" parent="UI/TopPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "ETAP 1  •  0% (0 / 240 m)"
+horizontal_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="UI/TopPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
 text = "Oddział: 6   |   Fala: 1   |   Zabici: 0   |   FPS: 60"
 horizontal_alignment = 1
 
-[node name="LaneLabel" type="Label" parent="HUD/TopPanel/VBox"]
+[node name="MainMenuPanel" type="Control" parent="UI"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Backdrop" type="TextureRect" parent="UI/MainMenuPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("13_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Dimmer" type="ColorRect" parent="UI/MainMenuPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.03, 0.06, 0.11, 0.56)
+
+[node name="Center" type="CenterContainer" parent="UI/MainMenuPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/MainMenuPanel/Center"]
+custom_minimum_size = Vector2(920, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="UI/MainMenuPanel/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 22
+
+[node name="Title" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 68
+text = "GAME FOR DUNIA"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.84, 0.9, 0.96, 0.9)
+theme_override_font_sizes/font_size = 26
+text = "Lewy: Gigant  •  Środek: Bramki i Złoto  •  Prawy: Horda"
+horizontal_alignment = 1
+
+[node name="MenuGoldLabel" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.85, 1, 1)
-theme_override_font_sizes/font_size = 24
-text = "Pas: ŚRODKOWY (Zasoby)   (0 m)"
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_font_sizes/font_size = 40
+text = "ZŁOTO: 0"
 horizontal_alignment = 1
 
-[node name="ControlsHint" type="Label" parent="HUD"]
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 24.0
-offset_top = -170.0
-offset_right = -24.0
-offset_bottom = -126.0
-grow_horizontal = 2
-grow_vertical = 0
-theme_override_colors/font_color = Color(0.85, 0.9, 0.96, 0.85)
-theme_override_font_sizes/font_size = 22
-text = "Przesuwaj palcem / myszą lub A/D — auto-strzelanie aktywne"
-horizontal_alignment = 1
-
-[node name="DebugBar" type="HBoxContainer" parent="HUD"]
-anchors_preset = 12
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 32.0
-offset_top = -112.0
-offset_right = -32.0
-offset_bottom = -32.0
-grow_horizontal = 2
-grow_vertical = 0
+[node name="LevelRow" type="HBoxContainer" parent="UI/MainMenuPanel/Center/Card/VBox"]
+layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="BtnMinus" type="Button" parent="HUD/DebugBar"]
+[node name="BtnPrevLevel" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox/LevelRow"]
+custom_minimum_size = Vector2(110, 76)
+layout_mode = 2
+theme_override_font_sizes/font_size = 38
+text = "◀"
+
+[node name="MenuLevelLabel" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox/LevelRow"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 32
-text = "-1"
+theme_override_font_sizes/font_size = 42
+text = "ETAP 1"
+horizontal_alignment = 1
 
-[node name="BtnPlus" type="Button" parent="HUD/DebugBar"]
+[node name="BtnNextLevel" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox/LevelRow"]
+custom_minimum_size = Vector2(110, 76)
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 32
-text = "+1"
+theme_override_font_sizes/font_size = 38
+text = "▶"
 
-[node name="BtnPlus5" type="Button" parent="HUD/DebugBar"]
+[node name="MenuLevelInfo" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 32
-text = "+5"
+theme_override_colors/font_color = Color(0.74, 0.84, 0.94, 1)
+theme_override_font_sizes/font_size = 26
+text = "Cel: 240 m  |  Premia: +40 złota"
+horizontal_alignment = 1
 
-[node name="BtnReset" type="Button" parent="HUD/DebugBar"]
+[node name="BtnStart" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 108)
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 28
-text = "Restart"
+theme_override_font_sizes/font_size = 44
+theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
+text = "START"
 
-[node name="GameOverPanel" type="CenterContainer" parent="HUD"]
+[node name="UpgHeader" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.82, 0.35, 1)
+theme_override_font_sizes/font_size = 30
+text = "STAŁE ULEPSZENIA"
+horizontal_alignment = 1
+
+[node name="BtnUpgSquad" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "ODDZIAŁ STARTOWY (Poz. 0 → 8 jedn.)  •  30 zł"
+
+[node name="BtnUpgDamage" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "OBRAŻENIA (Poz. 0 → +20%)  •  25 zł"
+
+[node name="BtnUpgGold" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "WARTOŚĆ ZŁOTA (Poz. 0 → +25%)  •  25 zł"
+
+[node name="BtnMuteMenu" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "DŹWIĘK: WŁ."
+
+[node name="EndScreenPanel" type="CenterContainer" parent="UI"]
 unique_name_in_owner = true
 visible = false
 anchors_preset = 15
@@ -188,40 +344,51 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="HUD/GameOverPanel"]
-custom_minimum_size = Vector2(720, 440)
+[node name="Card" type="PanelContainer" parent="UI/EndScreenPanel"]
+custom_minimum_size = Vector2(820, 0)
 layout_mode = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_gameover")
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="HUD/GameOverPanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/EndScreenPanel/Card"]
 layout_mode = 2
-theme_override_constants/separation = 24
-alignment = 1
+theme_override_constants/separation = 26
 
-[node name="Title" type="Label" parent="HUD/GameOverPanel/Card/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.35, 0.38, 1)
-theme_override_font_sizes/font_size = 64
-text = "GAME OVER"
-horizontal_alignment = 1
-
-[node name="GameOverSummary" type="Label" parent="HUD/GameOverPanel/Card/VBox"]
+[node name="EndTitle" type="Label" parent="UI/EndScreenPanel/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 34
-text = "Fala: 1
-Pokonane zombie: 0
-Dystans: 0 m"
+theme_override_font_sizes/font_size = 64
+text = "ZWYCIĘSTWO!"
 horizontal_alignment = 1
 
-[node name="BtnRestart" type="Button" parent="HUD/GameOverPanel/Card/VBox"]
+[node name="EndSummary" type="Label" parent="UI/EndScreenPanel/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Podsumowanie rundy"
+horizontal_alignment = 1
+
+[node name="BtnEndPrimary" type="Button" parent="UI/EndScreenPanel/Card/VBox"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
-theme_override_font_sizes/font_size = 36
-text = "ZAGRAJ PONOWNIE"
+theme_override_font_sizes/font_size = 38
+theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
+text = "NASTĘPNY ETAP"
 
-[connection signal="pressed" from="HUD/DebugBar/BtnMinus" to="." method="_on_btn_minus_pressed"]
-[connection signal="pressed" from="HUD/DebugBar/BtnPlus" to="." method="_on_btn_plus_pressed"]
-[connection signal="pressed" from="HUD/DebugBar/BtnPlus5" to="." method="_on_btn_plus5_pressed"]
-[connection signal="pressed" from="HUD/DebugBar/BtnReset" to="." method="_on_btn_reset_pressed"]
-[connection signal="pressed" from="HUD/GameOverPanel/Card/VBox/BtnRestart" to="." method="_on_btn_restart_pressed"]
+[node name="BtnEndMenu" type="Button" parent="UI/EndScreenPanel/Card/VBox"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "MENU / ULEPSZENIA"
+
+[connection signal="pressed" from="UI/TopPanel/VBox/HeaderRow/BtnMuteHud" to="." method="_on_btn_toggle_mute_pressed"]
+[connection signal="pressed" from="UI/TopPanel/VBox/HeaderRow/BtnMenuHud" to="." method="_on_btn_back_to_menu_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/LevelRow/BtnPrevLevel" to="." method="_on_btn_prev_level_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/LevelRow/BtnNextLevel" to="." method="_on_btn_next_level_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnStart" to="." method="_on_btn_start_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnUpgSquad" to="." method="_on_btn_upg_squad_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnUpgDamage" to="." method="_on_btn_upg_damage_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnUpgGold" to="." method="_on_btn_upg_gold_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnMuteMenu" to="." method="_on_btn_toggle_mute_pressed"]
+[connection signal="pressed" from="UI/EndScreenPanel/Card/VBox/BtnEndPrimary" to="." method="_on_btn_end_primary_pressed"]
+[connection signal="pressed" from="UI/EndScreenPanel/Card/VBox/BtnEndMenu" to="." method="_on_btn_back_to_menu_pressed"]
