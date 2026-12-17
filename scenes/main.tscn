@@ -1,9 +1,13 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/environment/infinite_highway.gd" id="2_hwy"]
 [ext_resource type="PackedScene" path="res://scenes/environment/highway_segment.tscn" id="3_seg"]
 [ext_resource type="PackedScene" path="res://scenes/player/squad.tscn" id="4_squad"]
+[ext_resource type="Script" path="res://scripts/combat/combat_manager.gd" id="5_combat"]
+[ext_resource type="Script" path="res://scripts/core/object_pool.gd" id="6_pool"]
+[ext_resource type="PackedScene" path="res://scenes/combat/bullet.tscn" id="7_bullet"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/zombie.tscn" id="8_zombie"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.12, 0.19, 0.32, 1)
@@ -35,6 +39,22 @@ content_margin_top = 12.0
 content_margin_right = 18.0
 content_margin_bottom = 12.0
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gameover"]
+bg_color = Color(0.07, 0.09, 0.14, 0.92)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.92, 0.28, 0.32, 0.9)
+corner_radius_top_left = 20
+corner_radius_top_right = 20
+corner_radius_bottom_right = 20
+corner_radius_bottom_left = 20
+content_margin_left = 32.0
+content_margin_top = 32.0
+content_margin_right = 32.0
+content_margin_bottom = 32.0
+
 [node name="Main" type="Node3D"]
 script = ExtResource("1_gm")
 
@@ -60,6 +80,20 @@ segment_scene = ExtResource("3_seg")
 [node name="Squad" parent="." instance=ExtResource("4_squad")]
 unique_name_in_owner = true
 
+[node name="CombatManager" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("5_combat")
+
+[node name="BulletPool" type="Node3D" parent="CombatManager"]
+script = ExtResource("6_pool")
+pooled_scene = ExtResource("7_bullet")
+initial_size = 180
+
+[node name="ZombiePool" type="Node3D" parent="CombatManager"]
+script = ExtResource("6_pool")
+pooled_scene = ExtResource("8_zombie")
+initial_size = 140
+
 [node name="HUD" type="CanvasLayer" parent="."]
 
 [node name="TopPanel" type="PanelContainer" parent="HUD"]
@@ -79,16 +113,16 @@ theme_override_constants/separation = 8
 [node name="StatsLabel" type="Label" parent="HUD/TopPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "Żołnierze: 6   |   Dystans: 0 m   |   FPS: 60"
+theme_override_font_sizes/font_size = 28
+text = "Oddział: 6   |   Fala: 1   |   Zabici: 0   |   FPS: 60"
 horizontal_alignment = 1
 
 [node name="LaneLabel" type="Label" parent="HUD/TopPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.65, 0.85, 1, 1)
-theme_override_font_sizes/font_size = 26
-text = "Pas: ŚRODKOWY (Zasoby)"
+theme_override_font_sizes/font_size = 24
+text = "Pas: ŚRODKOWY (Zasoby)   (0 m)"
 horizontal_alignment = 1
 
 [node name="ControlsHint" type="Label" parent="HUD"]
@@ -103,8 +137,8 @@ offset_bottom = -126.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_colors/font_color = Color(0.85, 0.9, 0.96, 0.85)
-theme_override_font_sizes/font_size = 24
-text = "Przesuwaj palcem / myszą lub A/D — test formacji: Q / E"
+theme_override_font_sizes/font_size = 22
+text = "Przesuwaj palcem / myszą lub A/D — auto-strzelanie aktywne"
 horizontal_alignment = 1
 
 [node name="DebugBar" type="HBoxContainer" parent="HUD"]
@@ -143,9 +177,51 @@ text = "+5"
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 28
-text = "Reset (6)"
+text = "Restart"
+
+[node name="GameOverPanel" type="CenterContainer" parent="HUD"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="HUD/GameOverPanel"]
+custom_minimum_size = Vector2(720, 440)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_gameover")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/GameOverPanel/Card"]
+layout_mode = 2
+theme_override_constants/separation = 24
+alignment = 1
+
+[node name="Title" type="Label" parent="HUD/GameOverPanel/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.35, 0.38, 1)
+theme_override_font_sizes/font_size = 64
+text = "GAME OVER"
+horizontal_alignment = 1
+
+[node name="GameOverSummary" type="Label" parent="HUD/GameOverPanel/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "Fala: 1
+Pokonane zombie: 0
+Dystans: 0 m"
+horizontal_alignment = 1
+
+[node name="BtnRestart" type="Button" parent="HUD/GameOverPanel/Card/VBox"]
+custom_minimum_size = Vector2(0, 96)
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+text = "ZAGRAJ PONOWNIE"
 
 [connection signal="pressed" from="HUD/DebugBar/BtnMinus" to="." method="_on_btn_minus_pressed"]
 [connection signal="pressed" from="HUD/DebugBar/BtnPlus" to="." method="_on_btn_plus_pressed"]
 [connection signal="pressed" from="HUD/DebugBar/BtnPlus5" to="." method="_on_btn_plus5_pressed"]
 [connection signal="pressed" from="HUD/DebugBar/BtnReset" to="." method="_on_btn_reset_pressed"]
+[connection signal="pressed" from="HUD/GameOverPanel/Card/VBox/BtnRestart" to="." method="_on_btn_restart_pressed"]

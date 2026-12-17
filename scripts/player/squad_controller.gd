@@ -92,6 +92,14 @@ func _on_soldier_count_changed(_new_count: int) -> void:
 	_clamp_target_x()
 
 
+func reset_position() -> void:
+	_target_x = HighwayConfig.CENTER_LANE_X
+	_is_mouse_dragging = false
+	_active_touch_index = -1
+	position.x = _target_x
+	rotation.z = 0.0
+
+
 func get_current_lane_label() -> String:
 	var half_width := formation.get_half_width() if formation != null else 0.0
 	return HighwayConfig.get_lane_display_name(position.x, half_width)

@@ -14,7 +14,7 @@ Pełny opis projektu i plan 7 etapów znajduje się w [`docs/GAME_DESIGN_PLAN.md
 
 - [x] **Etap 1:** Konfiguracja środowiska i repozytorium (Godot 4 Mobile Renderer, Portrait 9:16, `.gitignore`, struktura katalogów, przewodnik eksportu Android).
 - [x] **Etap 2:** Prototyp 3-pasmowej autostrady (Infinite Treadmill) i sterowania oddziałem (One-Thumb Control + formacja startowa 6 żołnierzy 2×3).
-- [ ] **Etap 3:** Strzelanie, Object Pooling i horda zombie.
+- [x] **Etap 3:** Strzelanie, Object Pooling i horda zombie (4 typy zombie ze sprite'ami, auto-strzelanie, kolizje XZ, Game Over / Restart).
 - [ ] **Etap 4:** Mechanika 3 pasów — bramki, zasoby i gigant na cokole.
 - [ ] **Etap 5:** UI, progresja i system poziomów.
 - [ ] **Etap 6:** Oprawa wizualna, Game Feel i dźwięk.
