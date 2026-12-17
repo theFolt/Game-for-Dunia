@@ -1,10 +1,11 @@
-[gd_scene load_steps=29 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/core/save_manager.gd" id="2_save"]
 [ext_resource type="Script" path="res://scripts/core/mission_manager.gd" id="3_missions"]
 [ext_resource type="Script" path="res://scripts/core/audio_manager.gd" id="4_audio"]
 [ext_resource type="Script" path="res://scripts/core/camera_controller.gd" id="5_cam"]
+[ext_resource type="Script" path="res://scripts/environment/day_night_cycle.gd" id="18_dnc"]
 [ext_resource type="Script" path="res://scripts/environment/infinite_highway.gd" id="6_hwy"]
 [ext_resource type="PackedScene" path="res://scenes/environment/highway_segment.tscn" id="7_seg"]
 [ext_resource type="PackedScene" path="res://scenes/player/squad.tscn" id="8_squad"]
@@ -144,6 +145,11 @@ environment = SubResource("Environment_main")
 transform = Transform3D(0.882948, -0.37007, 0.289017, 0, 0.615661, 0.788011, -0.469472, -0.695772, 0.543597, 0, 18, 6)
 light_energy = 1.15
 shadow_enabled = true
+
+[node name="DayNightCycle" type="Node" parent="." node_paths=PackedStringArray("sun_light", "world_env")]
+script = ExtResource("18_dnc")
+sun_light = NodePath("../DirectionalLight3D")
+world_env = NodePath("../WorldEnvironment")
 
 [node name="Camera3D" type="Camera3D" parent="."]
 unique_name_in_owner = true
@@ -521,7 +527,7 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "ENDLESS (Odblokuj na Lvl 5)"
 
-[node name="UpgradesPanel" type="CenterContainer" parent="UI/RootControl"]
+[node name="UpgradesPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -531,23 +537,40 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="UI/RootControl/UpgradesPanel"]
+[node name="Backdrop" type="ColorRect" parent="UI/RootControl/UpgradesPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.68)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/UpgradesPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/UpgradesPanel/Center"]
 custom_minimum_size = Vector2(920, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="UI/RootControl/UpgradesPanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/UpgradesPanel/Center/Card"]
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="Title" type="Label" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+[node name="Title" type="Label" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.28, 1)
 theme_override_font_sizes/font_size = 50
 text = "STAŁE ULEPSZENIA"
 horizontal_alignment = 1
 
-[node name="UpgGoldLabel" type="Label" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+[node name="UpgGoldLabel" type="Label" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.5, 1)
@@ -555,18 +578,18 @@ theme_override_font_sizes/font_size = 32
 text = "TWOJE ZŁOTO: 0"
 horizontal_alignment = 1
 
-[node name="RowSquad" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+[node name="RowSquad" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowSquad"]
+[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowSquad"]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 texture = ExtResource("16_soldier_icon")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BtnUpgSquad" type="Button" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowSquad"]
+[node name="BtnUpgSquad" type="Button" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowSquad"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
@@ -574,18 +597,18 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "ODDZIAŁ STARTOWY"
 
-[node name="RowDamage" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+[node name="RowDamage" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowDamage"]
+[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowDamage"]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 texture = ExtResource("17_giant_icon")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BtnUpgDamage" type="Button" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowDamage"]
+[node name="BtnUpgDamage" type="Button" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowDamage"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
@@ -593,18 +616,18 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "OBRAŻENIA"
 
-[node name="RowRange" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+[node name="RowRange" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowRange"]
+[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowRange"]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 texture = ExtResource("16_soldier_icon")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BtnUpgRange" type="Button" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowRange"]
+[node name="BtnUpgRange" type="Button" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowRange"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
@@ -612,18 +635,18 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "ZASIĘG STRZAŁU"
 
-[node name="RowGold" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+[node name="RowGold" type="HBoxContainer" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowGold"]
+[node name="Icon" type="TextureRect" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowGold"]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 texture = ExtResource("15_gold_icon")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BtnUpgGold" type="Button" parent="UI/RootControl/UpgradesPanel/Card/VBox/RowGold"]
+[node name="BtnUpgGold" type="Button" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowGold"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
@@ -631,13 +654,13 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "WARTOŚĆ ZŁOTA"
 
-[node name="BtnCloseUpgrades" type="Button" parent="UI/RootControl/UpgradesPanel/Card/VBox"]
+[node name="BtnCloseUpgrades" type="Button" parent="UI/RootControl/UpgradesPanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 80)
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "ZAMKNIJ"
 
-[node name="MissionsPanel" type="CenterContainer" parent="UI/RootControl"]
+[node name="MissionsPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -647,34 +670,51 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="UI/RootControl/MissionsPanel"]
+[node name="Backdrop" type="ColorRect" parent="UI/RootControl/MissionsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.68)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/MissionsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/MissionsPanel/Center"]
 custom_minimum_size = Vector2(880, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="UI/RootControl/MissionsPanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/MissionsPanel/Center/Card"]
 layout_mode = 2
 theme_override_constants/separation = 22
 
-[node name="Title" type="Label" parent="UI/RootControl/MissionsPanel/Card/VBox"]
+[node name="Title" type="Label" parent="UI/RootControl/MissionsPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 50
 text = "MISJE I NAGRODY"
 horizontal_alignment = 1
 
-[node name="MissionsListVBox" type="VBoxContainer" parent="UI/RootControl/MissionsPanel/Card/VBox"]
+[node name="MissionsListVBox" type="VBoxContainer" parent="UI/RootControl/MissionsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="BtnCloseMissions" type="Button" parent="UI/RootControl/MissionsPanel/Card/VBox"]
+[node name="BtnCloseMissions" type="Button" parent="UI/RootControl/MissionsPanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 80)
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "ZAMKNIJ"
 
-[node name="LevelSelectPanel" type="CenterContainer" parent="UI/RootControl"]
+[node name="LevelSelectPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -684,36 +724,53 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="UI/RootControl/LevelSelectPanel"]
+[node name="Backdrop" type="ColorRect" parent="UI/RootControl/LevelSelectPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.68)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/LevelSelectPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/LevelSelectPanel/Center"]
 custom_minimum_size = Vector2(820, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="UI/RootControl/LevelSelectPanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/LevelSelectPanel/Center/Card"]
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="Title" type="Label" parent="UI/RootControl/LevelSelectPanel/Card/VBox"]
+[node name="Title" type="Label" parent="UI/RootControl/LevelSelectPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 46
 text = "WYBIERZ POZIOM"
 horizontal_alignment = 1
 
-[node name="LevelGrid" type="GridContainer" parent="UI/RootControl/LevelSelectPanel/Card/VBox"]
+[node name="LevelGrid" type="GridContainer" parent="UI/RootControl/LevelSelectPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 14
 columns = 4
 
-[node name="BtnCloseLevelGrid" type="Button" parent="UI/RootControl/LevelSelectPanel/Card/VBox"]
+[node name="BtnCloseLevelGrid" type="Button" parent="UI/RootControl/LevelSelectPanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 76)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "WRÓĆ"
 
-[node name="PausePanel" type="CenterContainer" parent="UI/RootControl"]
+[node name="PausePanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -723,48 +780,65 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="UI/RootControl/PausePanel"]
+[node name="Backdrop" type="ColorRect" parent="UI/RootControl/PausePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.68)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/PausePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/PausePanel/Center"]
 custom_minimum_size = Vector2(780, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="UI/RootControl/PausePanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/PausePanel/Center/Card"]
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="Title" type="Label" parent="UI/RootControl/PausePanel/Card/VBox"]
+[node name="Title" type="Label" parent="UI/RootControl/PausePanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 54
 text = "PAUZA"
 horizontal_alignment = 1
 
-[node name="BtnResume" type="Button" parent="UI/RootControl/PausePanel/Card/VBox"]
+[node name="BtnResume" type="Button" parent="UI/RootControl/PausePanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 92)
 layout_mode = 2
 theme_override_font_sizes/font_size = 36
 theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
 text = "WZNÓW"
 
-[node name="BtnPauseSettings" type="Button" parent="UI/RootControl/PausePanel/Card/VBox"]
+[node name="BtnPauseSettings" type="Button" parent="UI/RootControl/PausePanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 78)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "⚙  USTAWIENIA"
 
-[node name="BtnPauseRestart" type="Button" parent="UI/RootControl/PausePanel/Card/VBox"]
+[node name="BtnPauseRestart" type="Button" parent="UI/RootControl/PausePanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 78)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "RESTART"
 
-[node name="BtnPauseMenu" type="Button" parent="UI/RootControl/PausePanel/Card/VBox"]
+[node name="BtnPauseMenu" type="Button" parent="UI/RootControl/PausePanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 78)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "MENU GŁÓWNE"
 
-[node name="SettingsPanel" type="CenterContainer" parent="UI/RootControl"]
+[node name="SettingsPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -774,37 +848,54 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="UI/RootControl/SettingsPanel"]
+[node name="Backdrop" type="ColorRect" parent="UI/RootControl/SettingsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.68)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/SettingsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/SettingsPanel/Center"]
 custom_minimum_size = Vector2(900, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="UI/RootControl/SettingsPanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/SettingsPanel/Center/Card"]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Title" type="Label" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="Title" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.88, 1, 1)
 theme_override_font_sizes/font_size = 48
 text = "USTAWIENIA"
 horizontal_alignment = 1
 
-[node name="BtnSettingsMute" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="BtnSettingsMute" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "DŹWIĘK: WŁ."
 
-[node name="VolumeLabel" type="Label" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="VolumeLabel" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Głośność efektów (SFX): 85%"
 horizontal_alignment = 1
 
-[node name="VolumeSlider" type="HSlider" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="VolumeSlider" type="HSlider" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
@@ -812,14 +903,14 @@ max_value = 100.0
 step = 5.0
 value = 85.0
 
-[node name="MusicLabel" type="Label" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="MusicLabel" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Głośność muzyki (BGM): 55%"
 horizontal_alignment = 1
 
-[node name="MusicSlider" type="HSlider" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="MusicSlider" type="HSlider" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
@@ -827,35 +918,35 @@ max_value = 100.0
 step = 5.0
 value = 55.0
 
-[node name="BtnSettingsShake" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="BtnSettingsShake" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 theme_override_font_sizes/font_size = 25
 text = "WSTRZĄSY KAMERY: WŁ."
 
-[node name="BtnSettingsHaptics" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="BtnSettingsHaptics" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 theme_override_font_sizes/font_size = 25
 text = "WIBRACJE (ANDROID): WŁ."
 
-[node name="BtnSettingsFps" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="BtnSettingsFps" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 64)
 layout_mode = 2
 theme_override_font_sizes/font_size = 25
 text = "POKAŻ FPS: WYŁ."
 
-[node name="SensLabel" type="Label" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="SensLabel" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
 text = "Czułość sterowania: 1.35x"
 horizontal_alignment = 1
 
-[node name="SensSlider" type="HSlider" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="SensSlider" type="HSlider" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
@@ -864,13 +955,13 @@ max_value = 2.2
 step = 0.05
 value = 1.35
 
-[node name="BtnOpenCredits" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="BtnOpenCredits" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
 text = "CREDITS / AUTORZY"
 
-[node name="SaveStatusLabel" type="Label" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="SaveStatusLabel" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.94, 0.68, 1)
@@ -878,25 +969,25 @@ theme_override_font_sizes/font_size = 21
 text = "Auto-zapis: aktywny ✓"
 horizontal_alignment = 1
 
-[node name="SaveRow" type="HBoxContainer" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="SaveRow" type="HBoxContainer" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="BtnExportSave" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox/SaveRow"]
+[node name="BtnExportSave" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox/SaveRow"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 22
 text = "KOPIUJ ZAPIS"
 
-[node name="BtnImportSave" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox/SaveRow"]
+[node name="BtnImportSave" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox/SaveRow"]
 custom_minimum_size = Vector2(0, 60)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 22
 text = "WCZYTAJ ZAPIS"
 
-[node name="BtnResetSave" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="BtnResetSave" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 62)
 layout_mode = 2
@@ -904,13 +995,13 @@ theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_danger_btn")
 text = "RESETUJ POSTĘP"
 
-[node name="BtnCloseSettings" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+[node name="BtnCloseSettings" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 72)
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "WRÓĆ"
 
-[node name="CreditsPanel" type="CenterContainer" parent="UI/RootControl"]
+[node name="CreditsPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -920,30 +1011,47 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="UI/RootControl/CreditsPanel"]
+[node name="Backdrop" type="ColorRect" parent="UI/RootControl/CreditsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.68)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/CreditsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/CreditsPanel/Center"]
 custom_minimum_size = Vector2(880, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="UI/RootControl/CreditsPanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/CreditsPanel/Center/Card"]
 layout_mode = 2
 theme_override_constants/separation = 24
 
-[node name="Title" type="Label" parent="UI/RootControl/CreditsPanel/Card/VBox"]
+[node name="Title" type="Label" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
 theme_override_font_sizes/font_size = 56
 text = "CREDITS"
 horizontal_alignment = 1
 
-[node name="Badge" type="Label" parent="UI/RootControl/CreditsPanel/Card/VBox"]
+[node name="Badge" type="Label" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.88, 1, 1)
 theme_override_font_sizes/font_size = 30
 text = "100% AI-GENERATED PROJECT"
 horizontal_alignment = 1
 
-[node name="Body" type="Label" parent="UI/RootControl/CreditsPanel/Card/VBox"]
+[node name="Body" type="Label" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 1)
 theme_override_font_sizes/font_size = 28
@@ -953,7 +1061,7 @@ ALL OF THE HARD WORK:
 Antigravity (AI)
 • Game architecture, Godot 4 scenes & GDScript
 • 3-lane highway, combat, bosses, power-ups & missions
-• Sprite slicing, transparency & animation setup
+• 3D units, city skyline, day/night cycle & shaders
 • Synthwave BGM, procedural WAV SFX, UI & Android tuning
 
 WRITING THE PROMPTS:
@@ -964,7 +1072,7 @@ Built with Godot 4 & pure AI teamwork."
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="BtnCloseCredits" type="Button" parent="UI/RootControl/CreditsPanel/Card/VBox"]
+[node name="BtnCloseCredits" type="Button" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
@@ -1044,29 +1152,29 @@ text = "MENU GŁÓWNE"
 [connection signal="pressed" from="UI/RootControl/MainMenuPanel/BottomDock/VBox/BtnStart" to="." method="_on_btn_start_pressed"]
 [connection signal="pressed" from="UI/RootControl/MainMenuPanel/BottomDock/VBox/ActionsRow/BtnOpenUpgrades" to="." method="_on_btn_open_upgrades_pressed"]
 [connection signal="pressed" from="UI/RootControl/MainMenuPanel/BottomDock/VBox/ActionsRow/BtnEndless" to="." method="_on_btn_endless_pressed"]
-[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowSquad/BtnUpgSquad" to="." method="_on_btn_upg_squad_pressed"]
-[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowDamage/BtnUpgDamage" to="." method="_on_btn_upg_damage_pressed"]
-[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowRange/BtnUpgRange" to="." method="_on_btn_upg_range_pressed"]
-[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/RowGold/BtnUpgGold" to="." method="_on_btn_upg_gold_pressed"]
-[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Card/VBox/BtnCloseUpgrades" to="." method="_on_btn_close_upgrades_pressed"]
-[connection signal="pressed" from="UI/RootControl/MissionsPanel/Card/VBox/BtnCloseMissions" to="." method="_on_btn_close_missions_pressed"]
-[connection signal="pressed" from="UI/RootControl/LevelSelectPanel/Card/VBox/BtnCloseLevelGrid" to="." method="_on_btn_close_level_grid_pressed"]
-[connection signal="pressed" from="UI/RootControl/PausePanel/Card/VBox/BtnResume" to="." method="_on_btn_resume_pressed"]
-[connection signal="pressed" from="UI/RootControl/PausePanel/Card/VBox/BtnPauseSettings" to="." method="_on_btn_pause_settings_pressed"]
-[connection signal="pressed" from="UI/RootControl/PausePanel/Card/VBox/BtnPauseRestart" to="." method="_on_btn_pause_restart_pressed"]
-[connection signal="pressed" from="UI/RootControl/PausePanel/Card/VBox/BtnPauseMenu" to="." method="_on_btn_back_to_menu_pressed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnSettingsMute" to="." method="_on_btn_toggle_mute_pressed"]
-[connection signal="value_changed" from="UI/RootControl/SettingsPanel/Card/VBox/VolumeSlider" to="." method="_on_volume_slider_changed"]
-[connection signal="value_changed" from="UI/RootControl/SettingsPanel/Card/VBox/MusicSlider" to="." method="_on_music_slider_changed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnSettingsShake" to="." method="_on_btn_toggle_shake_pressed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnSettingsHaptics" to="." method="_on_btn_toggle_haptics_pressed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnSettingsFps" to="." method="_on_btn_toggle_fps_pressed"]
-[connection signal="value_changed" from="UI/RootControl/SettingsPanel/Card/VBox/SensSlider" to="." method="_on_sens_slider_changed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnOpenCredits" to="." method="_on_btn_open_credits_pressed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/SaveRow/BtnExportSave" to="." method="_on_btn_export_save_pressed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/SaveRow/BtnImportSave" to="." method="_on_btn_import_save_pressed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
-[connection signal="pressed" from="UI/RootControl/CreditsPanel/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]
+[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowSquad/BtnUpgSquad" to="." method="_on_btn_upg_squad_pressed"]
+[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowDamage/BtnUpgDamage" to="." method="_on_btn_upg_damage_pressed"]
+[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowRange/BtnUpgRange" to="." method="_on_btn_upg_range_pressed"]
+[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Center/Card/VBox/RowGold/BtnUpgGold" to="." method="_on_btn_upg_gold_pressed"]
+[connection signal="pressed" from="UI/RootControl/UpgradesPanel/Center/Card/VBox/BtnCloseUpgrades" to="." method="_on_btn_close_upgrades_pressed"]
+[connection signal="pressed" from="UI/RootControl/MissionsPanel/Center/Card/VBox/BtnCloseMissions" to="." method="_on_btn_close_missions_pressed"]
+[connection signal="pressed" from="UI/RootControl/LevelSelectPanel/Center/Card/VBox/BtnCloseLevelGrid" to="." method="_on_btn_close_level_grid_pressed"]
+[connection signal="pressed" from="UI/RootControl/PausePanel/Center/Card/VBox/BtnResume" to="." method="_on_btn_resume_pressed"]
+[connection signal="pressed" from="UI/RootControl/PausePanel/Center/Card/VBox/BtnPauseSettings" to="." method="_on_btn_pause_settings_pressed"]
+[connection signal="pressed" from="UI/RootControl/PausePanel/Center/Card/VBox/BtnPauseRestart" to="." method="_on_btn_pause_restart_pressed"]
+[connection signal="pressed" from="UI/RootControl/PausePanel/Center/Card/VBox/BtnPauseMenu" to="." method="_on_btn_back_to_menu_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsMute" to="." method="_on_btn_toggle_mute_pressed"]
+[connection signal="value_changed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/VolumeSlider" to="." method="_on_volume_slider_changed"]
+[connection signal="value_changed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/MusicSlider" to="." method="_on_music_slider_changed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsShake" to="." method="_on_btn_toggle_shake_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsHaptics" to="." method="_on_btn_toggle_haptics_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsFps" to="." method="_on_btn_toggle_fps_pressed"]
+[connection signal="value_changed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SensSlider" to="." method="_on_sens_slider_changed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnOpenCredits" to="." method="_on_btn_open_credits_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SaveRow/BtnExportSave" to="." method="_on_btn_export_save_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SaveRow/BtnImportSave" to="." method="_on_btn_import_save_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
+[connection signal="pressed" from="UI/RootControl/CreditsPanel/Center/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]
 [connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndPrimary" to="." method="_on_btn_end_primary_pressed"]
 [connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndMenu" to="." method="_on_btn_back_to_menu_pressed"]
