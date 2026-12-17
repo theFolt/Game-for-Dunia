@@ -17,6 +17,7 @@ enum ZombieType {
 const DESPAWN_Z: float = 14.0
 const HIT_FLASH_DURATION: float = 0.065
 const DEATH_LINGER_DURATION: float = 0.45
+const BOSS_DEATH_DURATION: float = 1.85
 
 var zombie_type: ZombieType = ZombieType.BASIC
 var max_hp: float = 2.0
@@ -30,6 +31,7 @@ var scroll_speed_ref: float = HighwayConfig.DEFAULT_SCROLL_SPEED
 var _pool: ObjectPool
 var _hit_flash_timer: float = 0.0
 var _death_timer: float = 0.0
+var _death_duration: float = DEATH_LINGER_DURATION
 
 @onready var _sprite: AnimatedSprite3D = $Visual/Sprite
 @onready var _shadow: MeshInstance3D = $Shadow
@@ -125,18 +127,23 @@ func kill() -> void:
 		return
 	is_alive = false
 	is_dying = true
-	_death_timer = DEATH_LINGER_DURATION
+	_death_duration = BOSS_DEATH_DURATION if zombie_type == ZombieType.BOSS else DEATH_LINGER_DURATION
+	_death_timer = _death_duration
 	if _shadow != null:
-		_shadow.visible = false
+		_shadow.visible = (zombie_type == ZombieType.BOSS)
 	if _sprite != null:
 		_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
 		if _sprite.sprite_frames != null and _sprite.sprite_frames.has_animation(&"death"):
+			# Play Boss kneel -> collapse slower so the player clearly sees the boss die!
+			_sprite.speed_scale = 0.28 if zombie_type == ZombieType.BOSS else 1.0
 			_sprite.play(&"death")
 
 
 func deactivate() -> void:
 	is_alive = false
 	is_dying = false
+	if _sprite != null:
+		_sprite.speed_scale = 1.0
 	if _pool != null:
 		_pool.release(self)
 
@@ -147,17 +154,23 @@ func _process(delta: float) -> void:
 		if _hit_flash_timer > 0.0:
 			_hit_flash_timer -= delta
 			if _hit_flash_timer <= 0.0 and _sprite != null:
-				_sprite.modulate = Color(1.0, 1.0, 1.0, 1.0)
+				_sprite.modulate = Color(1.15, 0.82, 0.82, 1.0) if zombie_type == ZombieType.BOSS else Color(1.0, 1.0, 1.0, 1.0)
 
 		if position.z >= DESPAWN_Z:
 			deactivate()
 
 	elif is_dying:
-		# Dead body / explosion glides backward with the road while fading out.
-		position.z += scroll_speed_ref * 0.75 * delta
+		# Boss stays framed on the highway while kneeling & collapsing; regular zombies slide back.
+		var slide_mult := 0.12 if zombie_type == ZombieType.BOSS else 0.75
+		position.z += scroll_speed_ref * slide_mult * delta
 		_death_timer -= delta
 		if _sprite != null:
-			var alpha := clampf(_death_timer / DEATH_LINGER_DURATION, 0.0, 1.0)
+			var alpha := 1.0
+			if zombie_type == ZombieType.BOSS:
+				# Stay fully opaque while kneeling & falling, fade only in the final 0.45s.
+				alpha = clampf(_death_timer / 0.45, 0.0, 1.0)
+			else:
+				alpha = clampf(_death_timer / maxf(0.01, _death_duration), 0.0, 1.0)
 			_sprite.modulate = Color(1.0, 1.0, 1.0, alpha)
 		if _death_timer <= 0.0:
 			deactivate()

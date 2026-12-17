@@ -13,6 +13,7 @@ enum GameState {
 	MENU,
 	PLAYING,
 	PAUSED,
+	ENDING,
 	VICTORY,
 	DEFEAT,
 }
@@ -86,6 +87,7 @@ enum GameState {
 @onready var credits_panel: Control = %CreditsPanel
 
 @onready var end_panel: Control = %EndScreenPanel
+@onready var end_card: Control = %EndCard
 @onready var end_title: Label = %EndTitle
 @onready var end_summary: Label = %EndSummary
 @onready var btn_end_primary: Button = %BtnEndPrimary
@@ -97,6 +99,11 @@ var _settings_opened_from_pause: bool = false
 var _vignette_alpha: float = 0.0
 var _swipe_hint_timer: float = 0.0
 var _pulse_time: float = 0.0
+var _end_delay_timer: float = 0.0
+var _pending_end_is_victory: bool = false
+var _pending_defeat_kills: int = 0
+var _pending_defeat_wave: int = 1
+var _pending_defeat_gold: int = 0
 
 
 func _ready() -> void:
@@ -169,6 +176,17 @@ func _process(delta: float) -> void:
 		_vignette_alpha = maxf(0.0, _vignette_alpha - delta * 2.4)
 		damage_vignette.color = Color(0.95, 0.12, 0.16, _vignette_alpha)
 
+	if state == GameState.ENDING:
+		if highway != null:
+			highway.scroll_speed = lerpf(highway.scroll_speed, 0.0, 1.0 - exp(-3.5 * delta))
+		_end_delay_timer -= delta
+		if _end_delay_timer <= 0.0:
+			if _pending_end_is_victory:
+				_show_victory_popup()
+			else:
+				_show_defeat_popup(_pending_defeat_kills, _pending_defeat_wave, _pending_defeat_gold)
+		return
+
 	if state != GameState.PLAYING:
 		return
 
@@ -193,7 +211,7 @@ func _process(delta: float) -> void:
 				combat.stop_spawning()
 			var boss_ok := (not _current_level.has_boss) or combat.boss_killed
 			if boss_ok and combat.get_alive_enemy_count() == 0:
-				_trigger_victory()
+				_begin_victory_sequence()
 
 
 func _hide_all_modals() -> void:
@@ -284,15 +302,25 @@ func _start_run_with_config(cfg: LevelConfig) -> void:
 	_update_hud()
 
 
-func _trigger_victory() -> void:
-	state = GameState.VICTORY
-	if highway != null:
-		highway.is_scrolling = false
+func _begin_victory_sequence() -> void:
+	if state != GameState.PLAYING:
+		return
+	state = GameState.ENDING
+	_pending_end_is_victory = true
+	# If a Boss was just defeated, wait 1.9s so the player watches the full Boss death animation!
+	_end_delay_timer = 1.9 if (_current_level != null and _current_level.has_boss) else 0.55
+
 	if squad != null:
 		squad.set_process(false)
 		squad.set_process_unhandled_input(false)
 	if combat != null:
 		combat.stop_run(false)
+
+
+func _show_victory_popup() -> void:
+	state = GameState.VICTORY
+	if highway != null:
+		highway.is_scrolling = false
 
 	var kills := combat.total_kills if combat != null else 0
 	var run_gold := combat.run_gold if combat != null else 0
@@ -318,21 +346,30 @@ func _trigger_victory() -> void:
 			_current_level.title, _current_level.sector_name, kills, run_gold, bonus, total_earned
 		]
 	if btn_end_primary != null:
-		btn_end_primary.text = "LEVEL %d  ▶" % (_current_level.level_id + 1)
-	if end_panel != null:
-		end_panel.visible = true
+		btn_end_primary.text = "NASTĘPNY POZIOM (LEVEL %d)  ▶" % (_current_level.level_id + 1)
+
+	_present_end_popup()
 
 
 func _on_combat_game_over(total_kills: int, wave_reached: int, run_gold: int) -> void:
 	if state != GameState.PLAYING:
 		return
-	state = GameState.DEFEAT
+	state = GameState.ENDING
+	_pending_end_is_victory = false
+	_pending_defeat_kills = total_kills
+	_pending_defeat_wave = wave_reached
+	_pending_defeat_gold = run_gold
+	_end_delay_timer = 0.65
 
-	if highway != null:
-		highway.is_scrolling = false
 	if squad != null:
 		squad.set_process(false)
 		squad.set_process_unhandled_input(false)
+
+
+func _show_defeat_popup(total_kills: int, wave_reached: int, run_gold: int) -> void:
+	state = GameState.DEFEAT
+	if highway != null:
+		highway.is_scrolling = false
 
 	var dist := int(highway.distance_traveled) if highway != null else 0
 	var is_endless := _current_level != null and _current_level.is_endless
@@ -361,8 +398,22 @@ func _on_combat_game_over(total_kills: int, wave_reached: int, run_gold: int) ->
 			]
 	if btn_end_primary != null:
 		btn_end_primary.text = "SPRÓBUJ PONOWNIE"
-	if end_panel != null:
-		end_panel.visible = true
+
+	_present_end_popup()
+
+
+func _present_end_popup() -> void:
+	if end_panel == null:
+		return
+	end_panel.visible = true
+	end_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	var tween := create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(end_panel, "modulate:a", 1.0, 0.22)
+	if end_card != null:
+		end_card.pivot_offset = end_card.size * 0.5
+		end_card.scale = Vector2(0.84, 0.84)
+		tween.tween_property(end_card, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _on_squad_damaged() -> void:

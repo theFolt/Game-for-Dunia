@@ -970,7 +970,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "WRÓĆ DO USTAWIEŃ"
 
-[node name="EndScreenPanel" type="CenterContainer" parent="UI/RootControl"]
+[node name="EndScreenPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -980,42 +980,60 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Card" type="PanelContainer" parent="UI/RootControl/EndScreenPanel"]
-custom_minimum_size = Vector2(840, 0)
+[node name="Backdrop" type="ColorRect" parent="UI/RootControl/EndScreenPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.08, 0.65)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/EndScreenPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="EndCard" type="PanelContainer" parent="UI/RootControl/EndScreenPanel/Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(860, 0)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
-[node name="VBox" type="VBoxContainer" parent="UI/RootControl/EndScreenPanel/Card"]
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/EndScreenPanel/Center/EndCard"]
 layout_mode = 2
 theme_override_constants/separation = 26
 
-[node name="EndTitle" type="Label" parent="UI/RootControl/EndScreenPanel/Card/VBox"]
+[node name="EndTitle" type="Label" parent="UI/RootControl/EndScreenPanel/Center/EndCard/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 64
 text = "ZWYCIĘSTWO!"
 horizontal_alignment = 1
 
-[node name="EndSummary" type="Label" parent="UI/RootControl/EndScreenPanel/Card/VBox"]
+[node name="EndSummary" type="Label" parent="UI/RootControl/EndScreenPanel/Center/EndCard/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "Podsumowanie rundy"
 horizontal_alignment = 1
 
-[node name="BtnEndPrimary" type="Button" parent="UI/RootControl/EndScreenPanel/Card/VBox"]
+[node name="BtnEndPrimary" type="Button" parent="UI/RootControl/EndScreenPanel/Center/EndCard/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
+custom_minimum_size = Vector2(0, 98)
 layout_mode = 2
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 34
 theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
-text = "LEVEL 2  ▶"
+text = "NASTĘPNY POZIOM (LEVEL 2)  ▶"
 
-[node name="BtnEndMenu" type="Button" parent="UI/RootControl/EndScreenPanel/Card/VBox"]
-custom_minimum_size = Vector2(0, 82)
+[node name="BtnEndMenu" type="Button" parent="UI/RootControl/EndScreenPanel/Center/EndCard/VBox"]
+custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
-text = "MENU / ULEPSZENIA"
+text = "MENU GŁÓWNE"
 
 [connection signal="pressed" from="UI/RootControl/TopPanel/VBox/HeaderRow/BtnPause" to="." method="_on_btn_pause_pressed"]
 [connection signal="pressed" from="UI/RootControl/MainMenuPanel/MenuTopBar/HBox/BtnOpenMissions" to="." method="_on_btn_open_missions_pressed"]
@@ -1050,5 +1068,5 @@ text = "MENU / ULEPSZENIA"
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
 [connection signal="pressed" from="UI/RootControl/CreditsPanel/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]
-[connection signal="pressed" from="UI/RootControl/EndScreenPanel/Card/VBox/BtnEndPrimary" to="." method="_on_btn_end_primary_pressed"]
-[connection signal="pressed" from="UI/RootControl/EndScreenPanel/Card/VBox/BtnEndMenu" to="." method="_on_btn_back_to_menu_pressed"]
+[connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndPrimary" to="." method="_on_btn_end_primary_pressed"]
+[connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndMenu" to="." method="_on_btn_back_to_menu_pressed"]
