@@ -1,0 +1,32 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/gold_pickup.gd" id="1_gold"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/gold_ore.png" id="2_tex"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.82, 0.2, 0.35)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_glow"]
+top_radius = 0.55
+bottom_radius = 0.55
+height = 0.02
+radial_segments = 16
+
+[node name="GoldPickup" type="Node3D"]
+script = ExtResource("1_gold")
+
+[node name="Glow" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+mesh = SubResource("CylinderMesh_glow")
+surface_material_override/0 = SubResource("StandardMaterial3D_glow")
+
+[node name="Sprite" type="Sprite3D" parent="."]
+offset = Vector2(0, 112)
+pixel_size = 0.0046
+billboard = 2
+shaded = false
+alpha_cut = 2
+texture_filter = 2
+texture = ExtResource("2_tex")

@@ -1,0 +1,103 @@
+class_name ModifierGate
+extends Node3D
+## Center-lane tactical modifier gate (+X soldiers, x2, +fire rate, or red shootable -X gate).
+##
+## Shooting a shootable gate increments its value (+1 per hit), allowing the
+## player to flip red negative gates into positive blue gates before passing through!
+
+enum GateType {
+	ADD_SOLDIERS,
+	MULTIPLY_SOLDIERS,
+	FIRE_RATE_BOOST,
+}
+
+@export var gate_half_width: float = 1.55
+
+var gate_type: GateType = GateType.ADD_SOLDIERS
+var value: int = 3
+var shootable: bool = true
+var consumed: bool = false
+var scroll_speed_ref: float = HighwayConfig.DEFAULT_SCROLL_SPEED
+
+var _pulse_timer: float = 0.0
+
+@onready var _panel_mesh: MeshInstance3D = $Panel
+@onready var _label: Label3D = $Label
+
+var _panel_mat: StandardMaterial3D
+
+
+func _ready() -> void:
+	_panel_mat = StandardMaterial3D.new()
+	_panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_panel_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _panel_mesh != null:
+		_panel_mesh.material_override = _panel_mat
+	_refresh_visuals()
+
+
+func setup(type: GateType, start_value: int, highway_speed: float, can_shoot: bool = true) -> void:
+	gate_type = type
+	value = start_value
+	scroll_speed_ref = highway_speed
+	shootable = can_shoot and (type == GateType.ADD_SOLDIERS)
+	consumed = false
+	_refresh_visuals()
+
+
+func on_bullet_hit() -> bool:
+	if consumed or not shootable:
+		return false
+	value += 1
+	_pulse_timer = 0.08
+	_refresh_visuals()
+	return true
+
+
+func is_positive() -> bool:
+	match gate_type:
+		GateType.ADD_SOLDIERS:
+			return value >= 0
+		GateType.MULTIPLY_SOLDIERS:
+			return value >= 2
+		GateType.FIRE_RATE_BOOST:
+			return true
+	return true
+
+
+func _process(delta: float) -> void:
+	position.z += scroll_speed_ref * 0.65 * delta
+
+	if _pulse_timer > 0.0:
+		_pulse_timer -= delta
+		scale = Vector3(1.06, 1.06, 1.06)
+	else:
+		scale = scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+
+	if position.z > 12.0:
+		queue_free()
+
+
+func _refresh_visuals() -> void:
+	if _label == null:
+		return
+
+	var col: Color
+	match gate_type:
+		GateType.ADD_SOLDIERS:
+			if value >= 0:
+				_label.text = "+%d" % value
+				col = Color(0.18, 0.66, 1.0, 0.48)
+			else:
+				_label.text = "%d" % value
+				col = Color(0.95, 0.22, 0.26, 0.54)
+		GateType.MULTIPLY_SOLDIERS:
+			_label.text = "x%d" % value
+			col = Color(0.22, 0.92, 0.62, 0.50)
+		GateType.FIRE_RATE_BOOST:
+			_label.text = "+%d%%\nOGIEŃ" % value
+			col = Color(1.0, 0.74, 0.16, 0.52)
+
+	if _panel_mat != null:
+		_panel_mat.albedo_color = col

@@ -1,0 +1,25 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/barricade.gd" id="1_bar"]
+[ext_resource type="Texture2D" path="res://assets/sprites/props/barrier_hazard.png" id="2_tex"]
+
+[node name="Barricade" type="Node3D"]
+script = ExtResource("1_bar")
+
+[node name="Sprite" type="Sprite3D" parent="."]
+offset = Vector2(0, 110)
+pixel_size = 0.0085
+billboard = 2
+shaded = false
+alpha_cut = 2
+texture_filter = 2
+texture = ExtResource("2_tex")
+
+[node name="HpLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.05, 0)
+billboard = 1
+no_depth_test = true
+modulate = Color(1, 0.82, 0.35, 1)
+text = "8 HP"
+font_size = 72
+outline_size = 14
