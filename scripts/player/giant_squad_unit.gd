@@ -32,16 +32,21 @@ var _grenadier_node: Node3D
 var _laser_node: Node3D
 var _muzzle_flash: MeshInstance3D
 var _muzzle_mat: StandardMaterial3D
-var _backpack_core: MeshInstance3D
 var _shield_bubble: MeshInstance3D
 var _shield_mat: StandardMaterial3D
 
 static var _mats_ready: bool = false
-static var _mat_armor_blue: StandardMaterial3D
-static var _mat_gold_trim: StandardMaterial3D
-static var _mat_dark_slate: StandardMaterial3D
+static var _mat_vest_blue: StandardMaterial3D
+static var _mat_pants_blue: StandardMaterial3D
 static var _mat_beret_blue: StandardMaterial3D
 static var _mat_skin: StandardMaterial3D
+static var _mat_hair_beard: StandardMaterial3D
+static var _mat_gold_armor: StandardMaterial3D
+static var _mat_brass_bullet: StandardMaterial3D
+static var _mat_leather_dark: StandardMaterial3D
+static var _mat_wrist_wrap: StandardMaterial3D
+static var _mat_frayed_trim: StandardMaterial3D
+static var _mat_silver: StandardMaterial3D
 static var _mat_gunmetal: StandardMaterial3D
 static var _mat_shadow: StandardMaterial3D
 static var _mat_accent_minigun: StandardMaterial3D
@@ -61,33 +66,59 @@ static func _ensure_materials() -> void:
 		return
 	_mats_ready = true
 
-	_mat_armor_blue = StandardMaterial3D.new()
-	_mat_armor_blue.albedo_color = Color(0.11, 0.22, 0.46, 1.0)
-	_mat_armor_blue.roughness = 0.45
-	_mat_armor_blue.metallic = 0.25
+	_mat_vest_blue = StandardMaterial3D.new()
+	_mat_vest_blue.albedo_color = Color(0.11, 0.40, 0.76, 1.0)
+	_mat_vest_blue.roughness = 0.65
+	_mat_vest_blue.metallic = 0.05
 
-	_mat_gold_trim = StandardMaterial3D.new()
-	_mat_gold_trim.albedo_color = Color(0.95, 0.74, 0.20, 1.0)
-	_mat_gold_trim.roughness = 0.28
-	_mat_gold_trim.metallic = 0.75
-
-	_mat_dark_slate = StandardMaterial3D.new()
-	_mat_dark_slate.albedo_color = Color(0.08, 0.11, 0.19, 1.0)
-	_mat_dark_slate.roughness = 0.65
-	_mat_dark_slate.metallic = 0.15
+	_mat_pants_blue = StandardMaterial3D.new()
+	_mat_pants_blue.albedo_color = Color(0.10, 0.33, 0.66, 1.0)
+	_mat_pants_blue.roughness = 0.72
 
 	_mat_beret_blue = StandardMaterial3D.new()
-	_mat_beret_blue.albedo_color = Color(0.16, 0.48, 0.96, 1.0)
-	_mat_beret_blue.roughness = 0.55
+	_mat_beret_blue.albedo_color = Color(0.14, 0.28, 0.56, 1.0)
+	_mat_beret_blue.roughness = 0.58
 
 	_mat_skin = StandardMaterial3D.new()
-	_mat_skin.albedo_color = Color(0.84, 0.66, 0.54, 1.0)
-	_mat_skin.roughness = 0.7
+	_mat_skin.albedo_color = Color(0.86, 0.63, 0.46, 1.0)
+	_mat_skin.roughness = 0.68
+
+	_mat_hair_beard = StandardMaterial3D.new()
+	_mat_hair_beard.albedo_color = Color(0.15, 0.10, 0.08, 1.0)
+	_mat_hair_beard.roughness = 0.85
+
+	_mat_gold_armor = StandardMaterial3D.new()
+	_mat_gold_armor.albedo_color = Color(0.80, 0.57, 0.17, 1.0)
+	_mat_gold_armor.roughness = 0.38
+	_mat_gold_armor.metallic = 0.52
+
+	_mat_brass_bullet = StandardMaterial3D.new()
+	_mat_brass_bullet.albedo_color = Color(0.92, 0.74, 0.24, 1.0)
+	_mat_brass_bullet.roughness = 0.26
+	_mat_brass_bullet.metallic = 0.80
+
+	_mat_leather_dark = StandardMaterial3D.new()
+	_mat_leather_dark.albedo_color = Color(0.14, 0.14, 0.16, 1.0)
+	_mat_leather_dark.roughness = 0.76
+	_mat_leather_dark.metallic = 0.08
+
+	_mat_wrist_wrap = StandardMaterial3D.new()
+	_mat_wrist_wrap.albedo_color = Color(0.78, 0.72, 0.60, 1.0)
+	_mat_wrist_wrap.roughness = 0.88
+
+	_mat_frayed_trim = StandardMaterial3D.new()
+	_mat_frayed_trim.albedo_color = Color(0.76, 0.79, 0.84, 1.0)
+	_mat_frayed_trim.roughness = 0.85
+
+	_mat_silver = StandardMaterial3D.new()
+	_mat_silver.albedo_color = Color(0.74, 0.78, 0.84, 1.0)
+	_mat_silver.roughness = 0.28
+	_mat_silver.metallic = 0.80
 
 	_mat_gunmetal = StandardMaterial3D.new()
-	_mat_gunmetal.albedo_color = Color(0.18, 0.21, 0.27, 1.0)
+	_mat_gunmetal.albedo_color = Color(0.18, 0.21, 0.26, 1.0)
 	_mat_gunmetal.roughness = 0.35
-	_mat_gunmetal.metallic = 0.7
+	_mat_gunmetal.metallic = 0.70
 
 	_mat_shadow = StandardMaterial3D.new()
 	_mat_shadow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -130,71 +161,76 @@ func _build_rig() -> void:
 	_rig.name = "Rig"
 	add_child(_rig)
 
-	# Legs (chunky armored boots + legs)
-	_leg_left = _create_leg(Vector3(-0.20, 0.56, 0.0))
-	_leg_right = _create_leg(Vector3(0.20, 0.56, 0.0))
+	# Legs (blue cargo pants + gold/tan armored knee-pads & combat boots)
+	_leg_left = _create_leg(Vector3(-0.20, 0.58, 0.0), false)
+	_leg_right = _create_leg(Vector3(0.20, 0.58, 0.0), true)
 	_rig.add_child(_leg_left)
 	_rig.add_child(_leg_right)
 
 	# Torso pivot
 	_torso = Node3D.new()
-	_torso.position = Vector3(0.0, 0.58, 0.0)
+	_torso.position = Vector3(0.0, 0.60, 0.0)
 	_rig.add_child(_torso)
 
-	# Belt (gold + dark)
-	_add_box(_torso, Vector3(0.68, 0.14, 0.44), Vector3(0.0, 0.07, 0.0), _mat_gold_trim)
+	# Dark tactical waist belt with pouches & silver buckle
+	_add_box(_torso, Vector3(0.68, 0.11, 0.44), Vector3(0.0, 0.06, 0.0), _mat_leather_dark)
+	_add_box(_torso, Vector3(0.12, 0.10, 0.04), Vector3(0.0, 0.06, -0.225), _mat_silver)
+	_add_box(_torso, Vector3(0.14, 0.12, 0.08), Vector3(-0.22, 0.06, -0.22), _mat_leather_dark)
+	_add_box(_torso, Vector3(0.14, 0.12, 0.08), Vector3(0.22, 0.06, -0.22), _mat_leather_dark)
 
-	# Main armored chestplate
-	_add_box(_torso, Vector3(0.76, 0.56, 0.48), Vector3(0.0, 0.40, 0.0), _mat_armor_blue)
-	# Gold chest emblem/collar trim
-	_add_box(_torso, Vector3(0.46, 0.16, 0.51), Vector3(0.0, 0.54, -0.01), _mat_gold_trim)
+	# Blue sleeveless vest
+	_add_box(_torso, Vector3(0.70, 0.52, 0.44), Vector3(0.0, 0.36, 0.0), _mat_vest_blue)
+	# Tanned muscular chest V-neck & thick neck/traps
+	_add_box(_torso, Vector3(0.26, 0.16, 0.06), Vector3(0.0, 0.54, -0.205), _mat_skin)
+	_add_box(_torso, Vector3(0.30, 0.14, 0.26), Vector3(0.0, 0.65, 0.0), _mat_skin)
+	# Frayed light-grey sleeveless armhole trim
+	_add_box(_torso, Vector3(0.05, 0.22, 0.34), Vector3(-0.355, 0.50, 0.0), _mat_frayed_trim)
+	_add_box(_torso, Vector3(0.05, 0.22, 0.34), Vector3(0.355, 0.50, 0.0), _mat_frayed_trim)
 
-	# Shoulder pauldrons
-	_add_box(_torso, Vector3(0.24, 0.24, 0.36), Vector3(-0.46, 0.58, 0.0), _mat_armor_blue)
-	_add_box(_torso, Vector3(0.26, 0.07, 0.38), Vector3(-0.46, 0.69, 0.0), _mat_gold_trim)
-	_add_box(_torso, Vector3(0.24, 0.24, 0.36), Vector3(0.46, 0.58, 0.0), _mat_armor_blue)
-	_add_box(_torso, Vector3(0.26, 0.07, 0.38), Vector3(0.46, 0.69, 0.0), _mat_gold_trim)
+	# Black left-shoulder harness strap with silver buckle
+	_add_box(_torso, Vector3(0.11, 0.30, 0.47), Vector3(-0.21, 0.48, 0.0), _mat_leather_dark)
+	_add_box(_torso, Vector3(0.09, 0.06, 0.485), Vector3(-0.21, 0.48, 0.0), _mat_silver)
 
-	# Tactical Backpack (on +Z side, facing camera)
-	_add_box(_torso, Vector3(0.50, 0.50, 0.24), Vector3(0.0, 0.42, 0.34), _mat_dark_slate)
-	_add_box(_torso, Vector3(0.54, 0.10, 0.26), Vector3(0.0, 0.62, 0.34), _mat_gold_trim)
-	_backpack_core = _add_box(_torso, Vector3(0.24, 0.24, 0.08), Vector3(0.0, 0.40, 0.45), _mat_accent_minigun)
+	# Diagonal gold/brass bullet bandolier across chest (-Z) & back (+Z)
+	_build_bandolier(_torso)
 
-	# Head & iconic Blue Beret
-	var head := _add_box(_torso, Vector3(0.34, 0.32, 0.34), Vector3(0.0, 0.86, 0.0), _mat_skin)
-	# Tactical visor facing -Z
-	_add_box(head, Vector3(0.30, 0.10, 0.08), Vector3(0.0, 0.03, -0.16), _mat_dark_slate)
-	# Blue Beret tilted slightly
+	# Head: muscular tanned skin, dark beard & hair, blue beret (no visor/helmet)
+	var head := _add_box(_torso, Vector3(0.32, 0.32, 0.32), Vector3(0.0, 0.86, 0.0), _mat_skin)
+	# Dark hair on back/sides
+	_add_box(head, Vector3(0.34, 0.14, 0.24), Vector3(0.0, 0.05, 0.05), _mat_hair_beard)
+	# Thick dark beard, mustache & brow
+	_add_box(head, Vector3(0.33, 0.12, 0.21), Vector3(0.0, -0.10, -0.065), _mat_hair_beard)
+	_add_box(head, Vector3(0.22, 0.06, 0.05), Vector3(0.0, -0.04, -0.165), _mat_hair_beard)
+	_add_box(head, Vector3(0.26, 0.04, 0.04), Vector3(0.0, 0.06, -0.155), _mat_hair_beard)
+
+	# Iconic Blue Beret (tilted slightly)
 	var beret := Node3D.new()
 	beret.position = Vector3(0.03, 0.19, 0.0)
 	beret.rotation = Vector3(0.06, 0.0, -0.18)
 	head.add_child(beret)
 	var beret_mesh := CylinderMesh.new()
-	beret_mesh.top_radius = 0.24
-	beret_mesh.bottom_radius = 0.20
-	beret_mesh.height = 0.13
+	beret_mesh.top_radius = 0.23
+	beret_mesh.bottom_radius = 0.19
+	beret_mesh.height = 0.12
 	beret_mesh.radial_segments = 14
 	var beret_mi := MeshInstance3D.new()
 	beret_mi.mesh = beret_mesh
 	beret_mi.material_override = _mat_beret_blue
 	beret.add_child(beret_mi)
-	# Gold beret badge
-	_add_box(beret, Vector3(0.07, 0.07, 0.04), Vector3(-0.08, 0.0, -0.20), _mat_gold_trim)
+	var beret_band := _add_cylinder(beret, 0.185, 0.03, Vector3(0.0, -0.055, 0.0), _mat_leather_dark)
+	beret_band.scale = Vector3(1.0, 1.0, 1.0)
+	# Silver beret crest badge
+	_add_box(beret, Vector3(0.06, 0.06, 0.04), Vector3(-0.08, 0.0, -0.195), _mat_silver)
 
-	# Arms holding heavy weapon forward (-Z)
-	_arm_left = Node3D.new()
-	_arm_left.position = Vector3(-0.46, 0.48, -0.06)
+	# Muscular bare tanned arms with beige wrist wraps & dark fingerless gloves
+	_arm_left = _create_arm(Vector3(-0.44, 0.48, -0.04), 1.0)
+	_arm_right = _create_arm(Vector3(0.44, 0.48, -0.04), -1.0)
 	_torso.add_child(_arm_left)
-	_add_box(_arm_left, Vector3(0.18, 0.18, 0.46), Vector3(0.08, -0.10, -0.20), _mat_armor_blue)
-
-	_arm_right = Node3D.new()
-	_arm_right.position = Vector3(0.46, 0.48, -0.06)
 	_torso.add_child(_arm_right)
-	_add_box(_arm_right, Vector3(0.18, 0.18, 0.46), Vector3(-0.08, -0.10, -0.20), _mat_armor_blue)
 
 	# Weapon pivot (pointing forward along -Z)
 	_weapon_pivot = Node3D.new()
-	_weapon_pivot.position = Vector3(0.0, 0.34, -0.34)
+	_weapon_pivot.position = Vector3(0.0, 0.34, -0.36)
 	_torso.add_child(_weapon_pivot)
 
 	_build_weapons()
@@ -240,13 +276,55 @@ func _build_rig() -> void:
 	add_child(_shield_bubble)
 
 
-func _create_leg(hip_pos: Vector3) -> Node3D:
+func _build_bandolier(torso: Node3D) -> void:
+	# Diagonal strap from right shoulder (+X, top) down to left hip (-X, bottom)
+	# Front (-Z) and Back (+Z) straps + brass bullets
+	for side_z in [-0.23, 0.23]:
+		var strap := _add_box(torso, Vector3(0.11, 0.76, 0.03), Vector3(0.0, 0.37, side_z), _mat_leather_dark)
+		strap.rotation.z = -0.74
+		for i in range(8):
+			var t := float(i) / 7.0 - 0.5
+			var bx := t * 0.48
+			var by := 0.37 + t * 0.42
+			var bullet := _add_cylinder(torso, 0.022, 0.11, Vector3(bx, by, side_z + ( -0.015 if side_z < 0.0 else 0.015)), _mat_brass_bullet)
+			bullet.rotation.z = -0.74 + PI * 0.5
+	# Shoulder cap connecting front & back bandolier
+	var cap := _add_box(torso, Vector3(0.13, 0.06, 0.48), Vector3(0.24, 0.61, 0.0), _mat_leather_dark)
+	cap.rotation.z = -0.25
+
+
+func _create_arm(shoulder_pos: Vector3, inward_sign: float) -> Node3D:
+	var arm := Node3D.new()
+	arm.position = shoulder_pos
+	# Muscular tanned bicep & forearm
+	_add_box(arm, Vector3(0.22, 0.22, 0.22), Vector3(inward_sign * 0.02, -0.02, -0.04), _mat_skin)
+	_add_box(arm, Vector3(0.19, 0.18, 0.22), Vector3(inward_sign * 0.06, -0.11, -0.17), _mat_skin)
+	# Beige cloth wrist wrap
+	_add_box(arm, Vector3(0.20, 0.19, 0.12), Vector3(inward_sign * 0.08, -0.12, -0.28), _mat_wrist_wrap)
+	# Dark fingerless glove + exposed tanned fingers
+	_add_box(arm, Vector3(0.19, 0.17, 0.10), Vector3(inward_sign * 0.09, -0.12, -0.36), _mat_leather_dark)
+	_add_box(arm, Vector3(0.14, 0.10, 0.05), Vector3(inward_sign * 0.09, -0.13, -0.41), _mat_skin)
+	return arm
+
+
+func _create_leg(hip_pos: Vector3, has_holster: bool) -> Node3D:
 	var leg := Node3D.new()
 	leg.position = hip_pos
-	# Thigh/greave
-	_add_box(leg, Vector3(0.24, 0.34, 0.26), Vector3(0.0, -0.20, 0.0), _mat_dark_slate)
-	# Heavy armored boot
-	_add_box(leg, Vector3(0.26, 0.20, 0.34), Vector3(0.0, -0.46, -0.03), _mat_armor_blue)
+	# Blue cargo pants (upper thigh)
+	_add_box(leg, Vector3(0.24, 0.24, 0.26), Vector3(0.0, -0.12, 0.0), _mat_pants_blue)
+	if has_holster:
+		_add_box(leg, Vector3(0.08, 0.18, 0.12), Vector3(0.13, -0.10, 0.0), _mat_leather_dark)
+		_add_box(leg, Vector3(0.085, 0.06, 0.125), Vector3(0.13, -0.17, 0.0), _mat_gold_armor)
+	else:
+		_add_box(leg, Vector3(0.06, 0.14, 0.14), Vector3(-0.13, -0.10, 0.02), _mat_pants_blue)
+	# Gold/tan armored shin & dark knee strap
+	_add_box(leg, Vector3(0.25, 0.20, 0.27), Vector3(0.0, -0.33, 0.0), _mat_gold_armor)
+	_add_box(leg, Vector3(0.26, 0.05, 0.28), Vector3(0.0, -0.24, 0.01), _mat_leather_dark)
+	# Gold/tan knee-pad on front (-Z)
+	_add_box(leg, Vector3(0.18, 0.14, 0.07), Vector3(0.0, -0.24, -0.14), _mat_gold_armor)
+	# Heavy gold/tan combat boot + dark sole
+	_add_box(leg, Vector3(0.26, 0.16, 0.34), Vector3(0.0, -0.49, -0.03), _mat_gold_armor)
+	_add_box(leg, Vector3(0.27, 0.04, 0.35), Vector3(0.0, -0.56, -0.03), _mat_leather_dark)
 	return leg
 
 
@@ -256,7 +334,7 @@ func _build_weapons() -> void:
 	_weapon_pivot.add_child(_minigun_node)
 	_add_box(_minigun_node, Vector3(0.28, 0.26, 0.42), Vector3(0.0, 0.0, -0.05), _mat_gunmetal)
 	# Underslung ammo drum
-	var drum := _add_cylinder(_minigun_node, 0.16, 0.22, Vector3(0.0, -0.18, -0.04), _mat_gold_trim)
+	var drum := _add_cylinder(_minigun_node, 0.16, 0.22, Vector3(0.0, -0.18, -0.04), _mat_brass_bullet)
 	drum.rotation.z = PI * 0.5
 	# Rotary barrel cluster
 	_minigun_barrels = Node3D.new()
@@ -272,7 +350,7 @@ func _build_weapons() -> void:
 		var barrel := _add_cylinder(_minigun_barrels, 0.032, 0.56, Vector3(off.x, off.y, -0.26), _mat_gunmetal)
 		barrel.rotation.x = PI * 0.5
 	# Barrel clamp ring
-	var clamp_ring := _add_cylinder(_minigun_barrels, 0.11, 0.06, Vector3(0.0, 0.0, -0.42), _mat_gold_trim)
+	var clamp_ring := _add_cylinder(_minigun_barrels, 0.11, 0.06, Vector3(0.0, 0.0, -0.42), _mat_brass_bullet)
 	clamp_ring.rotation.x = PI * 0.5
 
 	# 1 = GRENADIER: heavy launcher
@@ -281,7 +359,7 @@ func _build_weapons() -> void:
 	_add_box(_grenadier_node, Vector3(0.32, 0.30, 0.46), Vector3(0.0, 0.02, -0.08), _mat_gunmetal)
 	var g_drum := _add_cylinder(_grenadier_node, 0.19, 0.22, Vector3(0.0, -0.04, -0.10), _mat_accent_grenadier)
 	g_drum.rotation.x = PI * 0.5
-	var g_barrel := _add_cylinder(_grenadier_node, 0.11, 0.46, Vector3(0.0, 0.05, -0.46), _mat_dark_slate)
+	var g_barrel := _add_cylinder(_grenadier_node, 0.11, 0.46, Vector3(0.0, 0.05, -0.46), _mat_leather_dark)
 	g_barrel.rotation.x = PI * 0.5
 	var g_muzzle := _add_cylinder(_grenadier_node, 0.135, 0.10, Vector3(0.0, 0.05, -0.68), _mat_accent_grenadier)
 	g_muzzle.rotation.x = PI * 0.5
@@ -289,7 +367,7 @@ func _build_weapons() -> void:
 	# 2 = LASER: glowing cyan energy cannon
 	_laser_node = Node3D.new()
 	_weapon_pivot.add_child(_laser_node)
-	_add_box(_laser_node, Vector3(0.26, 0.26, 0.50), Vector3(0.0, 0.0, -0.10), _mat_armor_blue)
+	_add_box(_laser_node, Vector3(0.26, 0.26, 0.50), Vector3(0.0, 0.0, -0.10), _mat_vest_blue)
 	_add_box(_laser_node, Vector3(0.30, 0.08, 0.56), Vector3(0.0, 0.0, -0.34), _mat_accent_laser)
 	var l_barrel := _add_cylinder(_laser_node, 0.075, 0.48, Vector3(0.0, 0.0, -0.48), _mat_gunmetal)
 	l_barrel.rotation.x = PI * 0.5
@@ -387,15 +465,6 @@ func _apply_archetype_visuals() -> void:
 	if _laser_node != null:
 		_laser_node.visible = (archetype == 2)
 
-	if _backpack_core != null:
-		match archetype:
-			1:
-				_backpack_core.material_override = _mat_accent_grenadier
-			2:
-				_backpack_core.material_override = _mat_accent_laser
-			_:
-				_backpack_core.material_override = _mat_accent_minigun
-
 	if _muzzle_mat != null:
 		match archetype:
 			1:
@@ -425,7 +494,7 @@ func _process(delta: float) -> void:
 	if _recoil_offset > 0.0:
 		_recoil_offset = maxf(0.0, _recoil_offset - delta * 0.85)
 	if _weapon_pivot != null:
-		_weapon_pivot.position.z = -0.34 + _recoil_offset
+		_weapon_pivot.position.z = -0.36 + _recoil_offset
 
 	if _muzzle_timer > 0.0:
 		_muzzle_timer -= delta

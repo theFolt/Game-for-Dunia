@@ -1,8 +1,11 @@
 class_name ZombieUnit
 extends Node3D
 ## Pooled stylized 3D zombie enemy supporting 5 distinct archetypes from one ObjectPool:
-## BASIC (shambler), RUNNER (crimson sprinter), TANK (hulking spiked brute),
-## EXPLODER (bloated molten-blister boomer), and BOSS (towering crimson/dark-armored mutant).
+## BASIC (pale-green shambler in torn grey-beige shirt & blue jeans),
+## RUNNER (hunched pale-tan sprinter in crimson shirt & messy brown hair),
+## TANK (hulking fleshy-tan spiked brute in dark-olive pants),
+## EXPLODER (bloated molten-lava belly mutant in olive-brown shorts), and
+## BOSS (massive scarred dark-fleshy mutant with bone spikes/horns).
 ##
 ## Uses lightweight XZ movement, shared static cached meshes & materials (zero per-instance
 ## material duplication across 150 pooled zombies), hit-flash + micro-knockback,
@@ -56,31 +59,45 @@ var _left_leg: Node3D
 var _right_leg: Node3D
 
 var _torso_mesh: MeshInstance3D
+var _pelvis_mesh: MeshInstance3D
 var _bloated_belly: MeshInstance3D
-var _armor_chest: MeshInstance3D
+var _scar_group: Node3D
+var _scar_chest_a: MeshInstance3D
+var _scar_chest_b: MeshInstance3D
 var _blister_group: Node3D
 var _blister_meshes: Array[MeshInstance3D] = []
 var _head_mesh: MeshInstance3D
 var _jaw_mesh: MeshInstance3D
+var _mouth_mesh: MeshInstance3D
 var _eye_left: MeshInstance3D
 var _eye_right: MeshInstance3D
+var _hair_group: Node3D
+var _hair_cap: MeshInstance3D
+var _hair_tuft_left: MeshInstance3D
+var _hair_tuft_right: MeshInstance3D
 var _horns_group: Node3D
 var _horn_left: MeshInstance3D
 var _horn_right: MeshInstance3D
 var _crown_spike: MeshInstance3D
 
 var _left_arm_mesh: MeshInstance3D
+var _left_sleeve_mesh: MeshInstance3D
 var _left_hand_mesh: MeshInstance3D
 var _right_arm_mesh: MeshInstance3D
+var _right_sleeve_mesh: MeshInstance3D
 var _right_hand_mesh: MeshInstance3D
-var _left_shoulder_pad: MeshInstance3D
-var _right_shoulder_pad: MeshInstance3D
 var _left_spike: MeshInstance3D
+var _left_spike_outer: MeshInstance3D
 var _right_spike: MeshInstance3D
+var _right_spike_outer: MeshInstance3D
+var _back_spike_left: MeshInstance3D
+var _back_spike_right: MeshInstance3D
 
 var _left_leg_mesh: MeshInstance3D
+var _left_shorts_mesh: MeshInstance3D
 var _left_foot_mesh: MeshInstance3D
 var _right_leg_mesh: MeshInstance3D
+var _right_shorts_mesh: MeshInstance3D
 var _right_foot_mesh: MeshInstance3D
 
 var _shockwave_sphere: MeshInstance3D
@@ -93,16 +110,21 @@ var _normal_materials: Array[Material] = []
 # Shared static mesh & material caches (built once for all 150+ pooled zombies).
 static var _cache_ready: bool = false
 static var _mesh_torso: BoxMesh
+static var _mesh_pelvis: BoxMesh
 static var _mesh_belly: SphereMesh
-static var _mesh_armor_chest: BoxMesh
+static var _mesh_scar: BoxMesh
 static var _mesh_blister: SphereMesh
 static var _mesh_head: BoxMesh
 static var _mesh_jaw: BoxMesh
+static var _mesh_mouth: BoxMesh
+static var _mesh_hair_cap: BoxMesh
+static var _mesh_hair_tuft: BoxMesh
 static var _mesh_eye: SphereMesh
 static var _mesh_limb: CapsuleMesh
+static var _mesh_sleeve: BoxMesh
+static var _mesh_shorts_leg: CylinderMesh
 static var _mesh_hand: BoxMesh
 static var _mesh_foot: BoxMesh
-static var _mesh_shoulder_pad: BoxMesh
 static var _mesh_spike: CylinderMesh
 static var _mesh_horn: CylinderMesh
 static var _mesh_shockwave: SphereMesh
@@ -110,13 +132,17 @@ static var _mesh_shockwave: SphereMesh
 static var _mat_hit_flash: StandardMaterial3D
 static var _mat_shockwave: StandardMaterial3D
 static var _mat_blister: StandardMaterial3D
+static var _mat_molten_belly: StandardMaterial3D
+static var _mat_mouth: StandardMaterial3D
+static var _mat_hair_runner: StandardMaterial3D
+static var _mat_boss_scar: StandardMaterial3D
 static var _mat_eye_basic: StandardMaterial3D
 static var _mat_eye_runner: StandardMaterial3D
 static var _mat_eye_exploder: StandardMaterial3D
 static var _mat_eye_tank: StandardMaterial3D
 static var _mat_eye_boss: StandardMaterial3D
 
-# Per-archetype material dictionaries: skin, shirt, pants, armor, spike
+# Per-archetype material dictionaries: skin, torso, pants, spike, eye
 static var _archetype_mats: Dictionary = {}
 
 
@@ -410,59 +436,74 @@ func _configure_rig_for_type(type: ZombieType) -> void:
 	_set_mesh_transparency(0.0)
 
 	# Archetype-specific part visibility & proportions.
+	var is_basic := (type == ZombieType.BASIC)
 	var is_runner := (type == ZombieType.RUNNER)
 	var is_exploder := (type == ZombieType.EXPLODER)
 	var is_tank := (type == ZombieType.TANK)
 	var is_boss := (type == ZombieType.BOSS)
-	var is_heavy := (is_tank or is_boss)
+	var has_shirt := (is_basic or is_runner)
+	var has_spikes := (is_tank or is_boss)
 
 	_bloated_belly.visible = is_exploder
 	_blister_group.visible = is_exploder
-	_armor_chest.visible = is_heavy
-	_left_shoulder_pad.visible = is_heavy
-	_right_shoulder_pad.visible = is_heavy
-	_left_spike.visible = is_heavy
-	_right_spike.visible = is_heavy
+	_hair_group.visible = is_runner
+	_left_sleeve_mesh.visible = has_shirt
+	_right_sleeve_mesh.visible = has_shirt
+	_left_shorts_mesh.visible = is_exploder
+	_right_shorts_mesh.visible = is_exploder
+	_scar_group.visible = is_boss
+
+	_left_spike.visible = has_spikes
+	_left_spike_outer.visible = has_spikes
+	_right_spike.visible = has_spikes
+	_right_spike_outer.visible = has_spikes
+	_back_spike_left.visible = has_spikes
+	_back_spike_right.visible = has_spikes
 	_horns_group.visible = is_boss
 
 	# Proportions per archetype.
 	if is_runner:
-		_torso_mesh.scale = Vector3(0.86, 1.02, 0.84)
+		_torso_mesh.scale = Vector3(0.88, 1.00, 0.84)
+		_pelvis_mesh.scale = Vector3(0.90, 1.0, 0.88)
 		_left_shoulder.position = Vector3(-0.22, 0.44, 0.0)
 		_right_shoulder.position = Vector3(0.22, 0.44, 0.0)
-		_left_arm_mesh.scale = Vector3(0.85, 1.02, 0.85)
-		_right_arm_mesh.scale = Vector3(0.85, 1.02, 0.85)
+		_left_arm_mesh.scale = Vector3(0.86, 1.02, 0.86)
+		_right_arm_mesh.scale = Vector3(0.86, 1.02, 0.86)
 		_left_leg_mesh.scale = Vector3(0.88, 1.04, 0.88)
 		_right_leg_mesh.scale = Vector3(0.88, 1.04, 0.88)
 	elif is_exploder:
-		_torso_mesh.scale = Vector3(1.32, 0.96, 1.36)
-		_left_shoulder.position = Vector3(-0.31, 0.43, 0.0)
-		_right_shoulder.position = Vector3(0.31, 0.43, 0.0)
-		_left_arm_mesh.scale = Vector3(1.05, 0.95, 1.05)
-		_right_arm_mesh.scale = Vector3(1.05, 0.95, 1.05)
-		_left_leg_mesh.scale = Vector3(1.12, 0.94, 1.12)
-		_right_leg_mesh.scale = Vector3(1.12, 0.94, 1.12)
+		_torso_mesh.scale = Vector3(1.36, 0.96, 1.38)
+		_pelvis_mesh.scale = Vector3(1.34, 1.10, 1.32)
+		_left_shoulder.position = Vector3(-0.32, 0.43, 0.0)
+		_right_shoulder.position = Vector3(0.32, 0.43, 0.0)
+		_left_arm_mesh.scale = Vector3(1.16, 0.96, 1.16)
+		_right_arm_mesh.scale = Vector3(1.16, 0.96, 1.16)
+		_left_leg_mesh.scale = Vector3(1.15, 0.94, 1.15)
+		_right_leg_mesh.scale = Vector3(1.15, 0.94, 1.15)
 		for b in _blister_meshes:
 			b.scale = Vector3.ONE
 	elif is_boss:
-		_torso_mesh.scale = Vector3(1.52, 1.10, 1.34)
-		_left_shoulder.position = Vector3(-0.41, 0.48, 0.0)
-		_right_shoulder.position = Vector3(0.41, 0.48, 0.0)
-		_left_arm_mesh.scale = Vector3(1.42, 1.08, 1.42)
-		_right_arm_mesh.scale = Vector3(1.42, 1.08, 1.42)
-		_left_leg_mesh.scale = Vector3(1.35, 1.05, 1.35)
-		_right_leg_mesh.scale = Vector3(1.35, 1.05, 1.35)
+		_torso_mesh.scale = Vector3(1.56, 1.10, 1.36)
+		_pelvis_mesh.scale = Vector3(1.44, 1.05, 1.24)
+		_left_shoulder.position = Vector3(-0.42, 0.48, 0.0)
+		_right_shoulder.position = Vector3(0.42, 0.48, 0.0)
+		_left_arm_mesh.scale = Vector3(1.44, 1.08, 1.44)
+		_right_arm_mesh.scale = Vector3(1.44, 1.08, 1.44)
+		_left_leg_mesh.scale = Vector3(1.36, 1.05, 1.36)
+		_right_leg_mesh.scale = Vector3(1.36, 1.05, 1.36)
 	elif is_tank:
-		_torso_mesh.scale = Vector3(1.42, 1.06, 1.26)
-		_left_shoulder.position = Vector3(-0.38, 0.47, 0.0)
-		_right_shoulder.position = Vector3(0.38, 0.47, 0.0)
-		_left_arm_mesh.scale = Vector3(1.32, 1.04, 1.32)
-		_right_arm_mesh.scale = Vector3(1.32, 1.04, 1.32)
-		_left_leg_mesh.scale = Vector3(1.26, 1.02, 1.26)
-		_right_leg_mesh.scale = Vector3(1.26, 1.02, 1.26)
+		_torso_mesh.scale = Vector3(1.48, 1.08, 1.28)
+		_pelvis_mesh.scale = Vector3(1.36, 1.02, 1.18)
+		_left_shoulder.position = Vector3(-0.39, 0.47, 0.0)
+		_right_shoulder.position = Vector3(0.39, 0.47, 0.0)
+		_left_arm_mesh.scale = Vector3(1.36, 1.04, 1.36)
+		_right_arm_mesh.scale = Vector3(1.36, 1.04, 1.36)
+		_left_leg_mesh.scale = Vector3(1.28, 1.02, 1.28)
+		_right_leg_mesh.scale = Vector3(1.28, 1.02, 1.28)
 	else:
 		# BASIC
 		_torso_mesh.scale = Vector3(1.0, 1.0, 1.0)
+		_pelvis_mesh.scale = Vector3(1.0, 1.0, 1.0)
 		_left_shoulder.position = Vector3(-0.24, 0.44, 0.0)
 		_right_shoulder.position = Vector3(0.24, 0.44, 0.0)
 		_left_arm_mesh.scale = Vector3(1.0, 1.0, 1.0)
@@ -473,32 +514,44 @@ func _configure_rig_for_type(type: ZombieType) -> void:
 	# Assign shared static materials for this archetype.
 	var mats: Dictionary = _archetype_mats[type]
 	var mat_skin: Material = mats["skin"]
-	var mat_shirt: Material = mats["shirt"]
+	var mat_torso: Material = mats["torso"]
 	var mat_pants: Material = mats["pants"]
-	var mat_armor: Material = mats["armor"]
 	var mat_spike: Material = mats["spike"]
 	var mat_eye: Material = mats["eye"]
 
-	_torso_mesh.material_override = mat_shirt
-	_bloated_belly.material_override = mat_skin
-	_armor_chest.material_override = mat_armor
+	_torso_mesh.material_override = mat_torso
+	_pelvis_mesh.material_override = mat_pants
+	_bloated_belly.material_override = _mat_molten_belly
+	_scar_chest_a.material_override = _mat_boss_scar
+	_scar_chest_b.material_override = _mat_boss_scar
 	_head_mesh.material_override = mat_skin
 	_jaw_mesh.material_override = mat_skin
+	_mouth_mesh.material_override = _mat_mouth
+	_hair_cap.material_override = _mat_hair_runner
+	_hair_tuft_left.material_override = _mat_hair_runner
+	_hair_tuft_right.material_override = _mat_hair_runner
 	_left_arm_mesh.material_override = mat_skin
+	_left_sleeve_mesh.material_override = mat_torso
 	_left_hand_mesh.material_override = mat_skin
 	_right_arm_mesh.material_override = mat_skin
+	_right_sleeve_mesh.material_override = mat_torso
 	_right_hand_mesh.material_override = mat_skin
-	_left_shoulder_pad.material_override = mat_armor
-	_right_shoulder_pad.material_override = mat_armor
 	_left_spike.material_override = mat_spike
+	_left_spike_outer.material_override = mat_spike
 	_right_spike.material_override = mat_spike
+	_right_spike_outer.material_override = mat_spike
+	_back_spike_left.material_override = mat_spike
+	_back_spike_right.material_override = mat_spike
 	_horn_left.material_override = mat_spike
 	_horn_right.material_override = mat_spike
 	_crown_spike.material_override = mat_spike
-	_left_leg_mesh.material_override = mat_pants
-	_left_foot_mesh.material_override = mat_pants
-	_right_leg_mesh.material_override = mat_pants
-	_right_foot_mesh.material_override = mat_pants
+	# EXPLODER wears olive-brown shorts over bare legs; all other archetypes wear torn pants to the ankle with bare feet.
+	_left_leg_mesh.material_override = mat_skin if is_exploder else mat_pants
+	_left_shorts_mesh.material_override = mat_pants
+	_left_foot_mesh.material_override = mat_skin
+	_right_leg_mesh.material_override = mat_skin if is_exploder else mat_pants
+	_right_shorts_mesh.material_override = mat_pants
+	_right_foot_mesh.material_override = mat_skin
 	_eye_left.material_override = mat_eye
 	_eye_right.material_override = mat_eye
 
@@ -542,34 +595,46 @@ func _ensure_rig() -> void:
 	_hip_pivot.position = Vector3(0.0, 0.56, 0.0)
 	_rig_root.add_child(_hip_pivot)
 
+	_pelvis_mesh = _add_mesh(_hip_pivot, "PelvisMesh", _mesh_pelvis, Vector3(0.0, 0.0, 0.0), Vector3.ZERO, true)
+
 	_torso_pivot = Node3D.new()
 	_torso_pivot.name = "TorsoPivot"
 	_torso_pivot.position = Vector3(0.0, 0.04, 0.0)
 	_hip_pivot.add_child(_torso_pivot)
 
 	_torso_mesh = _add_mesh(_torso_pivot, "TorsoMesh", _mesh_torso, Vector3(0.0, 0.24, 0.0), Vector3.ZERO, true)
-	_bloated_belly = _add_mesh(_torso_pivot, "BloatedBelly", _mesh_belly, Vector3(0.0, 0.19, 0.13), Vector3.ZERO, true)
-	_armor_chest = _add_mesh(_torso_pivot, "ArmorChest", _mesh_armor_chest, Vector3(0.0, 0.29, 0.03), Vector3.ZERO, true)
+	_bloated_belly = _add_mesh(_torso_pivot, "BloatedBelly", _mesh_belly, Vector3(0.0, 0.19, 0.14), Vector3.ZERO, true)
 
-	# Glowing molten-orange blisters for EXPLODER.
+	# Dark scarred ridges on chest/shoulder for BOSS.
+	_scar_group = Node3D.new()
+	_scar_group.name = "ScarGroup"
+	_torso_pivot.add_child(_scar_group)
+	_scar_chest_a = _add_mesh(_scar_group, "ScarChestA", _mesh_scar, Vector3(-0.08, 0.28, 0.16), Vector3(0.0, 0.0, 0.42), true)
+	_scar_chest_b = _add_mesh(_scar_group, "ScarChestB", _mesh_scar, Vector3(0.10, 0.22, 0.16), Vector3(0.0, 0.0, -0.55), true)
+
+	# Back bone spikes for TANK and BOSS.
+	_back_spike_left = _add_mesh(_torso_pivot, "BackSpikeLeft", _mesh_spike, Vector3(-0.16, 0.46, -0.14), Vector3(-0.42, 0.0, 0.22), true)
+	_back_spike_right = _add_mesh(_torso_pivot, "BackSpikeRight", _mesh_spike, Vector3(0.16, 0.46, -0.14), Vector3(-0.42, 0.0, -0.22), true)
+
+	# Glowing yellow-orange molten blisters for EXPLODER.
 	_blister_group = Node3D.new()
 	_blister_group.name = "BlisterGroup"
 	_torso_pivot.add_child(_blister_group)
 	var blister_offsets: Array[Vector3] = [
-		Vector3(0.11, 0.25, 0.26),
-		Vector3(-0.14, 0.16, 0.24),
-		Vector3(0.02, 0.34, 0.20),
-		Vector3(0.22, 0.32, 0.05),
-		Vector3(-0.20, 0.28, -0.10),
+		Vector3(0.12, 0.25, 0.27),
+		Vector3(-0.14, 0.16, 0.26),
+		Vector3(0.02, 0.35, 0.21),
+		Vector3(0.24, 0.34, 0.05),
+		Vector3(-0.22, 0.30, -0.10),
 	]
-	var blister_scales: Array[float] = [1.15, 0.95, 0.85, 1.0, 0.9]
+	var blister_scales: Array[float] = [1.18, 0.96, 0.88, 1.05, 0.92]
 	for i in range(blister_offsets.size()):
 		var bm := _add_mesh(_blister_group, "Blister_%d" % i, _mesh_blister, blister_offsets[i], Vector3.ZERO, false)
 		bm.material_override = _mat_blister
 		bm.scale = Vector3.ONE * blister_scales[i]
 		_blister_meshes.append(bm)
 
-	# Head + glowing eyes + Boss horns.
+	# Head + screaming mouth + glowing eyes + Runner messy hair + Boss horns.
 	_head_pivot = Node3D.new()
 	_head_pivot.name = "HeadPivot"
 	_head_pivot.position = Vector3(0.0, 0.50, 0.04)
@@ -577,8 +642,16 @@ func _ensure_rig() -> void:
 
 	_head_mesh = _add_mesh(_head_pivot, "HeadMesh", _mesh_head, Vector3(0.0, 0.16, 0.0), Vector3.ZERO, true)
 	_jaw_mesh = _add_mesh(_head_pivot, "JawMesh", _mesh_jaw, Vector3(0.0, 0.05, 0.04), Vector3.ZERO, true)
+	_mouth_mesh = _add_mesh(_head_pivot, "MouthMesh", _mesh_mouth, Vector3(0.0, 0.075, 0.138), Vector3.ZERO, true)
 	_eye_left = _add_mesh(_head_pivot, "EyeLeft", _mesh_eye, Vector3(-0.072, 0.18, 0.145), Vector3.ZERO, false)
 	_eye_right = _add_mesh(_head_pivot, "EyeRight", _mesh_eye, Vector3(0.072, 0.18, 0.145), Vector3.ZERO, false)
+
+	_hair_group = Node3D.new()
+	_hair_group.name = "HairGroup"
+	_head_pivot.add_child(_hair_group)
+	_hair_cap = _add_mesh(_hair_group, "HairCap", _mesh_hair_cap, Vector3(0.0, 0.30, -0.02), Vector3(-0.08, 0.0, 0.0), true)
+	_hair_tuft_left = _add_mesh(_hair_group, "HairTuftLeft", _mesh_hair_tuft, Vector3(-0.10, 0.33, 0.04), Vector3(0.25, 0.0, 0.35), true)
+	_hair_tuft_right = _add_mesh(_hair_group, "HairTuftRight", _mesh_hair_tuft, Vector3(0.09, 0.34, 0.02), Vector3(0.18, 0.0, -0.32), true)
 
 	_horns_group = Node3D.new()
 	_horns_group.name = "HornsGroup"
@@ -587,31 +660,34 @@ func _ensure_rig() -> void:
 	_horn_right = _add_mesh(_horns_group, "HornRight", _mesh_horn, Vector3(0.15, 0.34, 0.0), Vector3(0.22, 0.0, -0.42), true)
 	_crown_spike = _add_mesh(_horns_group, "CrownSpike", _mesh_spike, Vector3(0.0, 0.36, -0.02), Vector3(-0.25, 0.0, 0.0), true)
 
-	# Left & Right Arms + Tank/Boss shoulder armor & spikes.
+	# Left & Right Arms + short sleeves (BASIC/RUNNER) + Tank/Boss shoulder bone spikes.
 	_left_shoulder = Node3D.new()
 	_left_shoulder.name = "LeftShoulderPivot"
 	_left_shoulder.position = Vector3(-0.24, 0.44, 0.0)
 	_torso_pivot.add_child(_left_shoulder)
 	_left_arm_mesh = _add_mesh(_left_shoulder, "LeftArmMesh", _mesh_limb, Vector3(0.0, -0.22, 0.03), Vector3.ZERO, true)
+	_left_sleeve_mesh = _add_mesh(_left_shoulder, "LeftSleeveMesh", _mesh_sleeve, Vector3(0.0, -0.06, 0.02), Vector3(0.0, 0.0, 0.08), true)
 	_left_hand_mesh = _add_mesh(_left_shoulder, "LeftHandMesh", _mesh_hand, Vector3(0.0, -0.45, 0.06), Vector3.ZERO, true)
-	_left_shoulder_pad = _add_mesh(_left_shoulder, "LeftShoulderPad", _mesh_shoulder_pad, Vector3(-0.04, 0.04, 0.0), Vector3(0.0, 0.0, 0.16), true)
-	_left_spike = _add_mesh(_left_shoulder, "LeftSpike", _mesh_spike, Vector3(-0.10, 0.21, 0.0), Vector3(0.0, 0.0, 0.38), true)
+	_left_spike = _add_mesh(_left_shoulder, "LeftSpike", _mesh_spike, Vector3(-0.04, 0.16, 0.0), Vector3(0.0, 0.0, 0.32), true)
+	_left_spike_outer = _add_mesh(_left_shoulder, "LeftSpikeOuter", _mesh_spike, Vector3(-0.14, 0.09, 0.02), Vector3(0.10, 0.0, 0.72), true)
 
 	_right_shoulder = Node3D.new()
 	_right_shoulder.name = "RightShoulderPivot"
 	_right_shoulder.position = Vector3(0.24, 0.44, 0.0)
 	_torso_pivot.add_child(_right_shoulder)
 	_right_arm_mesh = _add_mesh(_right_shoulder, "RightArmMesh", _mesh_limb, Vector3(0.0, -0.22, 0.03), Vector3.ZERO, true)
+	_right_sleeve_mesh = _add_mesh(_right_shoulder, "RightSleeveMesh", _mesh_sleeve, Vector3(0.0, -0.06, 0.02), Vector3(0.0, 0.0, -0.08), true)
 	_right_hand_mesh = _add_mesh(_right_shoulder, "RightHandMesh", _mesh_hand, Vector3(0.0, -0.45, 0.06), Vector3.ZERO, true)
-	_right_shoulder_pad = _add_mesh(_right_shoulder, "RightShoulderPad", _mesh_shoulder_pad, Vector3(0.04, 0.04, 0.0), Vector3(0.0, 0.0, -0.16), true)
-	_right_spike = _add_mesh(_right_shoulder, "RightSpike", _mesh_spike, Vector3(0.10, 0.21, 0.0), Vector3(0.0, 0.0, -0.38), true)
+	_right_spike = _add_mesh(_right_shoulder, "RightSpike", _mesh_spike, Vector3(0.04, 0.16, 0.0), Vector3(0.0, 0.0, -0.32), true)
+	_right_spike_outer = _add_mesh(_right_shoulder, "RightSpikeOuter", _mesh_spike, Vector3(0.14, 0.09, 0.02), Vector3(0.10, 0.0, -0.72), true)
 
-	# Left & Right Legs.
+	# Left & Right Legs + shorts cuffs (EXPLODER) + bare feet.
 	_left_leg = Node3D.new()
 	_left_leg.name = "LeftLegPivot"
 	_left_leg.position = Vector3(-0.12, 0.0, 0.0)
 	_hip_pivot.add_child(_left_leg)
 	_left_leg_mesh = _add_mesh(_left_leg, "LeftLegMesh", _mesh_limb, Vector3(0.0, -0.27, 0.0), Vector3.ZERO, true)
+	_left_shorts_mesh = _add_mesh(_left_leg, "LeftShortsMesh", _mesh_shorts_leg, Vector3(0.0, -0.14, 0.0), Vector3.ZERO, true)
 	_left_foot_mesh = _add_mesh(_left_leg, "LeftFootMesh", _mesh_foot, Vector3(0.0, -0.52, 0.04), Vector3.ZERO, true)
 
 	_right_leg = Node3D.new()
@@ -619,6 +695,7 @@ func _ensure_rig() -> void:
 	_right_leg.position = Vector3(0.12, 0.0, 0.0)
 	_hip_pivot.add_child(_right_leg)
 	_right_leg_mesh = _add_mesh(_right_leg, "RightLegMesh", _mesh_limb, Vector3(0.0, -0.27, 0.0), Vector3.ZERO, true)
+	_right_shorts_mesh = _add_mesh(_right_leg, "RightShortsMesh", _mesh_shorts_leg, Vector3(0.0, -0.14, 0.0), Vector3.ZERO, true)
 	_right_foot_mesh = _add_mesh(_right_leg, "RightFootMesh", _mesh_foot, Vector3(0.0, -0.52, 0.04), Vector3.ZERO, true)
 
 	# Expanding 3D orange shockwave sphere for EXPLODER kill().
@@ -655,14 +732,17 @@ static func _ensure_shared_cache() -> void:
 	_mesh_torso = BoxMesh.new()
 	_mesh_torso.size = Vector3(0.38, 0.50, 0.24)
 
+	_mesh_pelvis = BoxMesh.new()
+	_mesh_pelvis.size = Vector3(0.36, 0.14, 0.24)
+
 	_mesh_belly = SphereMesh.new()
-	_mesh_belly.radius = 0.24
-	_mesh_belly.height = 0.44
+	_mesh_belly.radius = 0.26
+	_mesh_belly.height = 0.46
 	_mesh_belly.radial_segments = 12
 	_mesh_belly.rings = 8
 
-	_mesh_armor_chest = BoxMesh.new()
-	_mesh_armor_chest.size = Vector3(0.56, 0.40, 0.34)
+	_mesh_scar = BoxMesh.new()
+	_mesh_scar.size = Vector3(0.28, 0.045, 0.05)
 
 	_mesh_blister = SphereMesh.new()
 	_mesh_blister.radius = 0.095
@@ -676,6 +756,15 @@ static func _ensure_shared_cache() -> void:
 	_mesh_jaw = BoxMesh.new()
 	_mesh_jaw.size = Vector3(0.22, 0.10, 0.20)
 
+	_mesh_mouth = BoxMesh.new()
+	_mesh_mouth.size = Vector3(0.13, 0.075, 0.04)
+
+	_mesh_hair_cap = BoxMesh.new()
+	_mesh_hair_cap.size = Vector3(0.30, 0.08, 0.30)
+
+	_mesh_hair_tuft = BoxMesh.new()
+	_mesh_hair_tuft.size = Vector3(0.11, 0.09, 0.14)
+
 	_mesh_eye = SphereMesh.new()
 	_mesh_eye.radius = 0.042
 	_mesh_eye.height = 0.075
@@ -688,19 +777,25 @@ static func _ensure_shared_cache() -> void:
 	_mesh_limb.radial_segments = 8
 	_mesh_limb.rings = 4
 
+	_mesh_sleeve = BoxMesh.new()
+	_mesh_sleeve.size = Vector3(0.18, 0.18, 0.18)
+
+	_mesh_shorts_leg = CylinderMesh.new()
+	_mesh_shorts_leg.top_radius = 0.125
+	_mesh_shorts_leg.bottom_radius = 0.135
+	_mesh_shorts_leg.height = 0.22
+	_mesh_shorts_leg.radial_segments = 8
+
 	_mesh_hand = BoxMesh.new()
 	_mesh_hand.size = Vector3(0.11, 0.13, 0.12)
 
 	_mesh_foot = BoxMesh.new()
 	_mesh_foot.size = Vector3(0.13, 0.10, 0.20)
 
-	_mesh_shoulder_pad = BoxMesh.new()
-	_mesh_shoulder_pad.size = Vector3(0.22, 0.20, 0.26)
-
 	_mesh_spike = CylinderMesh.new()
 	_mesh_spike.top_radius = 0.005
 	_mesh_spike.bottom_radius = 0.055
-	_mesh_spike.height = 0.22
+	_mesh_spike.height = 0.24
 	_mesh_spike.radial_segments = 8
 
 	_mesh_horn = CylinderMesh.new()
@@ -731,60 +826,60 @@ static func _ensure_shared_cache() -> void:
 	_mat_shockwave.emission = Color(1.0, 0.36, 0.05, 1.0)
 	_mat_shockwave.emission_energy_multiplier = 3.2
 
-	_mat_blister = _make_emissive_mat(Color(1.0, 0.52, 0.08, 1.0), Color(1.0, 0.38, 0.04, 1.0), 2.8)
-	_mat_eye_basic = _make_emissive_mat(Color(0.75, 1.0, 0.22, 1.0), Color(0.65, 1.0, 0.16, 1.0), 2.6)
-	_mat_eye_runner = _make_emissive_mat(Color(1.0, 0.18, 0.15, 1.0), Color(1.0, 0.12, 0.08, 1.0), 3.0)
-	_mat_eye_exploder = _make_emissive_mat(Color(1.0, 0.50, 0.08, 1.0), Color(1.0, 0.35, 0.04, 1.0), 2.8)
-	_mat_eye_tank = _make_emissive_mat(Color(1.0, 0.16, 0.12, 1.0), Color(1.0, 0.12, 0.08, 1.0), 3.0)
-	_mat_eye_boss = _make_emissive_mat(Color(1.0, 0.26, 0.08, 1.0), Color(1.0, 0.18, 0.04, 1.0), 3.6)
+	_mat_blister = _make_emissive_mat(Color(1.0, 0.82, 0.22, 1.0), Color(1.0, 0.55, 0.08, 1.0), 3.0)
+	_mat_molten_belly = _make_emissive_mat(Color(0.96, 0.66, 0.20, 1.0), Color(1.0, 0.45, 0.06, 1.0), 1.2)
+	_mat_mouth = _make_body_mat(Color(0.14, 0.04, 0.05, 1.0), 0.0, 0.90)
+	_mat_hair_runner = _make_body_mat(Color(0.28, 0.18, 0.12, 1.0), 0.0, 0.85)
+	_mat_boss_scar = _make_body_mat(Color(0.25, 0.09, 0.11, 1.0), 0.05, 0.65)
 
-	var mat_dark_armor := _make_body_mat(Color(0.14, 0.16, 0.22, 1.0), 0.35, 0.52)
-	var mat_boss_armor := _make_body_mat(Color(0.16, 0.07, 0.10, 1.0), 0.45, 0.45)
-	var mat_tank_spike := _make_body_mat(Color(0.44, 0.40, 0.36, 1.0), 0.25, 0.55)
-	var mat_boss_horn := _make_emissive_mat(Color(0.66, 0.14, 0.14, 1.0), Color(0.45, 0.06, 0.06, 1.0), 0.45)
+	_mat_eye_basic = _make_emissive_mat(Color(0.98, 0.97, 0.68, 1.0), Color(0.92, 0.90, 0.45, 1.0), 2.4)
+	_mat_eye_runner = _make_emissive_mat(Color(1.0, 0.20, 0.15, 1.0), Color(1.0, 0.12, 0.08, 1.0), 3.2)
+	_mat_eye_exploder = _make_emissive_mat(Color(1.0, 0.72, 0.18, 1.0), Color(1.0, 0.52, 0.06, 1.0), 3.0)
+	_mat_eye_tank = _make_emissive_mat(Color(1.0, 0.18, 0.12, 1.0), Color(1.0, 0.12, 0.08, 1.0), 3.2)
+	_mat_eye_boss = _make_emissive_mat(Color(1.0, 0.20, 0.10, 1.0), Color(1.0, 0.12, 0.06, 1.0), 3.6)
+
+	var mat_bone_spike := _make_body_mat(Color(0.84, 0.80, 0.68, 1.0), 0.05, 0.55)
+	var mat_boss_spike := _make_body_mat(Color(0.82, 0.77, 0.65, 1.0), 0.05, 0.55)
 
 	_archetype_mats[ZombieType.BASIC] = {
-		"skin": _make_body_mat(Color(0.54, 0.68, 0.46, 1.0), 0.0, 0.72),
-		"shirt": _make_body_mat(Color(0.16, 0.19, 0.24, 1.0), 0.0, 0.80),
-		"pants": _make_body_mat(Color(0.10, 0.13, 0.19, 1.0), 0.0, 0.82),
-		"armor": mat_dark_armor,
-		"spike": mat_tank_spike,
+		"skin": _make_body_mat(Color(0.56, 0.67, 0.46, 1.0), 0.0, 0.72),
+		"torso": _make_body_mat(Color(0.58, 0.54, 0.47, 1.0), 0.0, 0.82),
+		"pants": _make_body_mat(Color(0.24, 0.35, 0.48, 1.0), 0.0, 0.82),
+		"spike": mat_bone_spike,
 		"eye": _mat_eye_basic,
 	}
 
 	_archetype_mats[ZombieType.RUNNER] = {
-		"skin": _make_body_mat(Color(0.48, 0.56, 0.44, 1.0), 0.0, 0.70),
-		"shirt": _make_body_mat(Color(0.60, 0.12, 0.14, 1.0), 0.05, 0.72),
-		"pants": _make_body_mat(Color(0.10, 0.10, 0.14, 1.0), 0.0, 0.80),
-		"armor": mat_dark_armor,
-		"spike": mat_tank_spike,
+		"skin": _make_body_mat(Color(0.65, 0.59, 0.47, 1.0), 0.0, 0.70),
+		"torso": _make_body_mat(Color(0.60, 0.16, 0.15, 1.0), 0.0, 0.76),
+		"pants": _make_body_mat(Color(0.25, 0.20, 0.17, 1.0), 0.0, 0.82),
+		"spike": mat_bone_spike,
 		"eye": _mat_eye_runner,
 	}
 
 	_archetype_mats[ZombieType.EXPLODER] = {
-		"skin": _make_body_mat(Color(0.44, 0.48, 0.30, 1.0), 0.0, 0.68),
-		"shirt": _make_body_mat(Color(0.22, 0.16, 0.14, 1.0), 0.0, 0.78),
-		"pants": _make_body_mat(Color(0.13, 0.12, 0.14, 1.0), 0.0, 0.82),
-		"armor": mat_dark_armor,
-		"spike": mat_tank_spike,
+		"skin": _make_body_mat(Color(0.56, 0.32, 0.22, 1.0), 0.0, 0.68),
+		"torso": _mat_molten_belly,
+		"pants": _make_body_mat(Color(0.27, 0.24, 0.17, 1.0), 0.0, 0.82),
+		"spike": mat_bone_spike,
 		"eye": _mat_eye_exploder,
 	}
 
+	var mat_tank_skin := _make_body_mat(Color(0.66, 0.49, 0.43, 1.0), 0.0, 0.68)
 	_archetype_mats[ZombieType.TANK] = {
-		"skin": _make_body_mat(Color(0.34, 0.42, 0.36, 1.0), 0.05, 0.68),
-		"shirt": _make_body_mat(Color(0.18, 0.21, 0.27, 1.0), 0.20, 0.62),
-		"pants": _make_body_mat(Color(0.11, 0.13, 0.18, 1.0), 0.10, 0.75),
-		"armor": mat_dark_armor,
-		"spike": mat_tank_spike,
+		"skin": mat_tank_skin,
+		"torso": mat_tank_skin,
+		"pants": _make_body_mat(Color(0.26, 0.25, 0.16, 1.0), 0.0, 0.78),
+		"spike": mat_bone_spike,
 		"eye": _mat_eye_tank,
 	}
 
+	var mat_boss_skin := _make_body_mat(Color(0.44, 0.21, 0.21, 1.0), 0.05, 0.65)
 	_archetype_mats[ZombieType.BOSS] = {
-		"skin": _make_body_mat(Color(0.30, 0.12, 0.15, 1.0), 0.08, 0.62),
-		"shirt": _make_body_mat(Color(0.48, 0.08, 0.12, 1.0), 0.25, 0.55),
-		"pants": _make_body_mat(Color(0.12, 0.08, 0.11, 1.0), 0.20, 0.65),
-		"armor": mat_boss_armor,
-		"spike": mat_boss_horn,
+		"skin": mat_boss_skin,
+		"torso": mat_boss_skin,
+		"pants": _make_body_mat(Color(0.18, 0.16, 0.14, 1.0), 0.05, 0.75),
+		"spike": mat_boss_spike,
 		"eye": _mat_eye_boss,
 	}
 

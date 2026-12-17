@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=33 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/core/save_manager.gd" id="2_save"]
@@ -18,6 +18,9 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/props/gold_ore.png" id="15_gold_icon"]
 [ext_resource type="Texture2D" path="res://assets/sprites/player_soldier/front_idle.png" id="16_soldier_icon"]
 [ext_resource type="Texture2D" path="res://assets/sprites/giant_commando/front_shoot_right.png" id="17_giant_icon"]
+[ext_resource type="Texture2D" path="res://assets/ui/textures/panel_frame.png" id="19_panel_tex"]
+[ext_resource type="Texture2D" path="res://assets/ui/textures/btn_primary.png" id="20_btn_prim"]
+[ext_resource type="Texture2D" path="res://assets/ui/textures/btn_danger.png" id="21_btn_dang"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.05, 0.09, 0.17, 1)
@@ -53,30 +56,27 @@ content_margin_top = 12.0
 content_margin_right = 18.0
 content_margin_bottom = 12.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
-bg_color = Color(0.06, 0.09, 0.15, 0.93)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.32, 0.68, 0.96, 0.78)
-corner_radius_top_left = 24
-corner_radius_top_right = 24
-corner_radius_bottom_right = 24
-corner_radius_bottom_left = 24
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_card"]
+texture = ExtResource("19_panel_tex")
+texture_margin_left = 26.0
+texture_margin_top = 24.0
+texture_margin_right = 26.0
+texture_margin_bottom = 24.0
 content_margin_left = 28.0
 content_margin_top = 24.0
 content_margin_right = 28.0
 content_margin_bottom = 24.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_start_btn"]
-bg_color = Color(0.16, 0.74, 0.42, 1)
-border_width_bottom = 6
-border_color = Color(0.09, 0.48, 0.26, 1)
-corner_radius_top_left = 18
-corner_radius_top_right = 18
-corner_radius_bottom_right = 18
-corner_radius_bottom_left = 18
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_start_btn"]
+texture = ExtResource("20_btn_prim")
+texture_margin_left = 18.0
+texture_margin_top = 14.0
+texture_margin_right = 18.0
+texture_margin_bottom = 16.0
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_prog_fill"]
 bg_color = Color(0.24, 0.82, 1, 1)
@@ -92,14 +92,16 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_btn"]
-bg_color = Color(0.62, 0.16, 0.2, 0.95)
-border_width_bottom = 5
-border_color = Color(0.38, 0.08, 0.11, 1)
-corner_radius_top_left = 14
-corner_radius_top_right = 14
-corner_radius_bottom_right = 14
-corner_radius_bottom_left = 14
+[sub_resource type="StyleBoxTexture" id="StyleBoxFlat_danger_btn"]
+texture = ExtResource("21_btn_dang")
+texture_margin_left = 18.0
+texture_margin_top = 14.0
+texture_margin_right = 18.0
+texture_margin_bottom = 16.0
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill_gold"]
 bg_color = Color(0.95, 0.65, 0.12, 0.9)
@@ -147,6 +149,7 @@ light_energy = 1.15
 shadow_enabled = true
 
 [node name="DayNightCycle" type="Node" parent="." node_paths=PackedStringArray("sun_light", "world_env")]
+process_mode = 1
 script = ExtResource("18_dnc")
 sun_light = NodePath("../DirectionalLight3D")
 world_env = NodePath("../WorldEnvironment")
@@ -161,18 +164,22 @@ script = ExtResource("5_cam")
 
 [node name="InfiniteHighway" type="Node3D" parent="."]
 unique_name_in_owner = true
+process_mode = 1
 script = ExtResource("6_hwy")
 segment_scene = ExtResource("7_seg")
 
 [node name="Squad" parent="." instance=ExtResource("8_squad")]
 unique_name_in_owner = true
+process_mode = 1
 
 [node name="LaneObjectSpawner" type="Node3D" parent="."]
 unique_name_in_owner = true
+process_mode = 1
 script = ExtResource("9_lane")
 
 [node name="CombatManager" type="Node3D" parent="."]
 unique_name_in_owner = true
+process_mode = 1
 script = ExtResource("10_combat")
 
 [node name="BulletPool" type="Node3D" parent="CombatManager"]

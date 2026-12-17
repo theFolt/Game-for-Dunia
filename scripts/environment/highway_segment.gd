@@ -45,17 +45,18 @@ static func _ensure_shared_materials() -> void:
 	if _mat_asphalt != null:
 		return
 
-	_mat_asphalt = _make_mat(Color(0.24, 0.26, 0.30), 0.92)
+	_mat_asphalt = _make_mat(Color(0.28, 0.28, 0.30), 0.96)
 	var asphalt_tex := load("res://assets/textures/road_asphalt.png") as Texture2D
 	if asphalt_tex != null:
-		_mat_asphalt.albedo_color = Color(0.88, 0.90, 0.94)
+		_mat_asphalt.albedo_color = Color(0.84, 0.82, 0.80)
 		_mat_asphalt.albedo_texture = asphalt_tex
 		_mat_asphalt.uv1_scale = Vector3(3.0, 5.0, 1.0)
 
-	_mat_line_white = _make_mat(Color(0.92, 0.94, 0.96), 0.75)
-	_mat_guardrail = _make_mat(Color(0.62, 0.67, 0.73), 0.55, 0.35)
-	_mat_concrete_dark = _make_mat(Color(0.22, 0.25, 0.30), 0.95)
-	_mat_roof_dark = _make_mat(Color(0.11, 0.14, 0.20), 0.92)
+	# Faded, weathered paint and rusted, oxidized guardrails
+	_mat_line_white = _make_mat(Color(0.68, 0.67, 0.62), 0.92)
+	_mat_guardrail = _make_mat(Color(0.42, 0.35, 0.30), 0.78, 0.45)
+	_mat_concrete_dark = _make_mat(Color(0.24, 0.24, 0.23), 0.97)
+	_mat_roof_dark = _make_mat(Color(0.10, 0.11, 0.13), 0.95)
 
 	_mat_beacon_red = StandardMaterial3D.new()
 	_mat_beacon_red.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -255,9 +256,24 @@ func _build_road_decals() -> void:
 		arrow.pixel_size = 0.011
 		arrow.axis = Vector3.AXIS_Y
 		arrow.shaded = false
-		arrow.modulate = Color(0.9, 0.94, 1.0, 0.32)
+		arrow.modulate = Color(0.75, 0.74, 0.68, 0.24)
 		arrow.position = Vector3(HighwayConfig.CENTER_LANE_X, 0.03, -4.0)
 		_geometry_root.add_child(arrow)
+
+	var debris_tex := load("res://assets/sprites/props/road_debris.png") as Texture2D
+	if debris_tex != null:
+		for side in [-1.0, 1.0]:
+			var deb := Sprite3D.new()
+			deb.name = "RoadDebris_%s" % ("L" if side < 0.0 else "R")
+			deb.texture = debris_tex
+			deb.pixel_size = 0.0085
+			deb.offset = Vector2(0, 70)
+			deb.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			deb.shaded = false
+			deb.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+			deb.modulate = Color(0.82, 0.80, 0.76, 0.92)
+			deb.position = Vector3(side * (HighwayConfig.GUARDRAIL_HALF_X - 0.65), 0.02, 0.0)
+			_geometry_root.add_child(deb)
 
 
 func randomize_details() -> void:
@@ -266,14 +282,20 @@ func randomize_details() -> void:
 
 	var grate := _geometry_root.get_node_or_null("RoadGrate") as Sprite3D
 	if grate != null:
-		grate.visible = randf() < 0.48
+		grate.visible = randf() < 0.55
 		grate.position.x = randf_range(-4.0, 4.0)
 		grate.position.z = randf_range(-6.0, 6.0)
 
 	var arrow := _geometry_root.get_node_or_null("RoadArrow") as Sprite3D
 	if arrow != null:
-		arrow.visible = randf() < 0.35
+		arrow.visible = randf() < 0.28
 		arrow.position.z = randf_range(-5.0, 5.0)
+
+	for s_name in ["RoadDebris_L", "RoadDebris_R"]:
+		var deb := _geometry_root.get_node_or_null(s_name) as Sprite3D
+		if deb != null:
+			deb.visible = randf() < 0.65
+			deb.position.z = randf_range(-7.5, 7.5)
 
 	if _building_mats.is_empty():
 		return
