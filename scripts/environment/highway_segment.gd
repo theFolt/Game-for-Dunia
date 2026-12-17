@@ -120,7 +120,23 @@ func _rebuild_geometry() -> void:
 	_add_box("UnderGirder", Vector3(road_w * 0.75, 0.8, seg_len), Vector3(0.0, -1.0, 0.0), _mat_concrete_dark)
 	_add_box("Pillar", Vector3(1.8, 18.0, 1.8), Vector3(0.0, -10.4, 0.0), _mat_concrete_dark)
 
-	# 7. Lightweight distant greybox skyline silhouettes below the highway
+	# 7. Highway street light poles along the shoulders
+	var pole_tex := load("res://assets/sprites/props/light_pole.png") as Texture2D
+	if pole_tex != null:
+		for side in [-1.0, 1.0]:
+			var pole := Sprite3D.new()
+			pole.name = "LightPole_%s" % ("L" if side < 0.0 else "R")
+			pole.texture = pole_tex
+			pole.pixel_size = 0.017
+			pole.offset = Vector2(0, 118)
+			pole.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			pole.shaded = false
+			pole.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+			pole.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			pole.position = Vector3(side * (rail_x + 0.55), 0.0, 0.0)
+			_geometry_root.add_child(pole)
+
+	# 8. Lightweight distant greybox skyline silhouettes below the highway
 	if show_city_silhouettes:
 		_add_box("SkyscraperL1", Vector3(6.5, 26.0, 6.5), Vector3(-16.5, -16.0, -4.0), _mat_building)
 		_add_box("SkyscraperL2", Vector3(5.0, 20.0, 5.5), Vector3(-23.0, -19.0, 5.5), _mat_building)

@@ -14,15 +14,20 @@ extends Node3D
 @export var max_bank_angle_deg: float = 6.0
 
 @onready var formation: SquadFormation = $Formation
+@onready var count_badge: Label3D = get_node_or_null("CountBadge") as Label3D
 
 var _target_x: float = HighwayConfig.CENTER_LANE_X
 var _is_mouse_dragging: bool = false
 var _active_touch_index: int = -1
+var _last_count: int = 0
+var _badge_flash_timer: float = 0.0
 
 
 func _ready() -> void:
 	if formation != null:
 		formation.soldier_count_changed.connect(_on_soldier_count_changed)
+		_last_count = formation.get_soldier_count()
+		_update_count_badge(_last_count)
 	_clamp_target_x()
 	position.x = _target_x
 
@@ -73,6 +78,11 @@ func _process(delta: float) -> void:
 	var target_bank := clampf(-velocity_x * 0.015, -1.0, 1.0) * deg_to_rad(max_bank_angle_deg)
 	rotation.z = lerpf(rotation.z, target_bank, 1.0 - exp(-12.0 * delta))
 
+	if _badge_flash_timer > 0.0:
+		_badge_flash_timer -= delta
+		if _badge_flash_timer <= 0.0 and count_badge != null:
+			count_badge.modulate = Color(0.45, 0.92, 1.0, 1.0)
+
 
 func _apply_screen_drag_delta(delta_pixels_x: float) -> void:
 	var viewport_width := maxf(get_viewport().get_visible_rect().size.x, 1.0)
@@ -88,8 +98,23 @@ func _clamp_target_x() -> void:
 	_target_x = clampf(_target_x, -max_x, max_x)
 
 
-func _on_soldier_count_changed(_new_count: int) -> void:
+func _on_soldier_count_changed(new_count: int) -> void:
 	_clamp_target_x()
+	if count_badge != null:
+		if new_count > _last_count:
+			count_badge.modulate = Color(0.35, 1.0, 0.55, 1.0)
+			_badge_flash_timer = 0.22
+		elif new_count < _last_count:
+			count_badge.modulate = Color(1.0, 0.35, 0.38, 1.0)
+			_badge_flash_timer = 0.22
+	_last_count = new_count
+	_update_count_badge(new_count)
+
+
+func _update_count_badge(count: int) -> void:
+	if count_badge != null:
+		count_badge.text = str(count)
+		count_badge.visible = count > 0
 
 
 func reset_position() -> void:
