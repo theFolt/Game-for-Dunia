@@ -171,7 +171,7 @@ func spawn_mini_boss() -> void:
 	var boss := node as ZombieUnit
 	var scroll_speed := _highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED
 	var lane_x := HighwayConfig.get_lane_center_x((randi() % 3) as HighwayConfig.Lane)
-	var spawn_pos := Vector3(lane_x * 0.65, 0.0, -68.0)
+	var spawn_pos := Vector3(lane_x, 0.0, -68.0)
 	boss.activate(zombie_pool, ZombieUnit.ZombieType.BOSS, spawn_pos, _level_cfg.difficulty, scroll_speed)
 	active_boss = boss
 	boss_spawned.emit(boss)
@@ -244,7 +244,7 @@ func _spawn_zombie_pack() -> void:
 		var z_type := _pick_zombie_type()
 		var chosen_lane := lane_b if (split_two_lanes and i % 2 == 1) else lane_a
 		var lane_center := HighwayConfig.get_lane_center_x(chosen_lane)
-		var spawn_x := clampf(lane_center + randf_range(-1.25, 1.25), -HighwayConfig.PLAYABLE_HALF_WIDTH + 0.35, HighwayConfig.PLAYABLE_HALF_WIDTH - 0.35)
+		var spawn_x := clampf(lane_center + randf_range(-0.65, 0.65), -HighwayConfig.PLAYABLE_HALF_WIDTH + 0.35, HighwayConfig.PLAYABLE_HALF_WIDTH - 0.35)
 		var spawn_pos := Vector3(spawn_x, 0.0, spawn_z - randf_range(0.0, 5.5))
 		zombie.activate(zombie_pool, z_type, spawn_pos, hp_mult, scroll_speed)
 

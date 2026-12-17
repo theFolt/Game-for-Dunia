@@ -82,7 +82,7 @@ func break_barricade(by_bullets: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	position.z += scroll_speed_ref * 0.65 * delta
+	position.z += scroll_speed_ref * delta
 
 	if _flash_timer > 0.0:
 		_flash_timer -= delta

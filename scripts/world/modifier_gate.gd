@@ -67,7 +67,7 @@ func is_positive() -> bool:
 
 
 func _process(delta: float) -> void:
-	position.z += scroll_speed_ref * 0.65 * delta
+	position.z += scroll_speed_ref * delta
 
 	if _pulse_timer > 0.0:
 		_pulse_timer -= delta

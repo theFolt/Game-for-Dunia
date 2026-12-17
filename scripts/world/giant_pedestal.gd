@@ -379,7 +379,7 @@ func _process(delta: float) -> void:
 	if _statue_pivot != null:
 		_statue_pivot.rotation.y = sin(_pulse_phase * 0.5) * 0.14
 
-	position.z += scroll_speed_ref * 0.65 * delta
+	position.z += scroll_speed_ref * delta
 	if position.z > 14.0:
 		queue_free()
 

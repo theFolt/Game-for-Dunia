@@ -51,13 +51,13 @@ static func get_level(level_id_in: int) -> LevelConfig:
 
 	# Very slow, approachable difficulty ramp across infinite levels
 	cfg.difficulty = 0.75 + step * 0.045
-	cfg.target_distance = 220.0 + minf(step * 14.0, 420.0) + rng.randf_range(-10.0, 15.0)
+	cfg.target_distance = 120.0 + minf(step * 8.0, 240.0) + rng.randf_range(-5.0, 10.0)
 	cfg.target_distance = roundf(cfg.target_distance / 10.0) * 10.0
-	cfg.scroll_speed = 13.0 + minf(step * 0.12, 5.5)
-	cfg.base_spawn_interval = maxf(0.58, 1.55 - step * 0.022)
+	cfg.scroll_speed = 6.8 + minf(step * 0.08, 2.8)
+	cfg.base_spawn_interval = maxf(0.65, 1.55 - step * 0.020)
 
-	cfg.gate_interval = maxf(4.4, 6.0 - minf(step * 0.04, 1.4)) + rng.randf_range(-0.25, 0.25)
-	cfg.giant_interval = maxf(12.5, 17.5 - minf(step * 0.10, 4.5)) + rng.randf_range(-0.6, 0.6)
+	cfg.gate_interval = maxf(4.6, 6.2 - minf(step * 0.04, 1.4)) + rng.randf_range(-0.25, 0.25)
+	cfg.giant_interval = maxf(13.0, 18.0 - minf(step * 0.10, 4.5)) + rng.randf_range(-0.6, 0.6)
 
 	cfg.victory_bonus_gold = 18 + cfg.level_id * 5 + (35 if cfg.has_boss else 0)
 	return cfg
@@ -72,10 +72,10 @@ static func get_endless() -> LevelConfig:
 	cfg.sector_name = "PRZETRWANIE ∞"
 	cfg.title = "ENDLESS"
 	cfg.target_distance = 0.0
-	cfg.scroll_speed = 14.5
+	cfg.scroll_speed = 7.5
 	cfg.difficulty = 1.0
-	cfg.base_spawn_interval = 1.22
-	cfg.gate_interval = 5.4
-	cfg.giant_interval = 15.5
+	cfg.base_spawn_interval = 1.25
+	cfg.gate_interval = 5.6
+	cfg.giant_interval = 16.0
 	cfg.victory_bonus_gold = 0
 	return cfg

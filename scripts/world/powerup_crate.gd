@@ -54,7 +54,7 @@ func get_display_name() -> String:
 func _process(delta: float) -> void:
 	if collected:
 		return
-	position.z += scroll_speed_ref * 0.65 * delta
+	position.z += scroll_speed_ref * delta
 	_bob_phase += delta * 4.5
 	if _box != null:
 		_box.position.y = 0.65 + sin(_bob_phase) * 0.14

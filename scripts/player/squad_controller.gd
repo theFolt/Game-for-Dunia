@@ -8,10 +8,10 @@ extends Node3D
 ## - Keyboard A/D or Left/Right arrows (PC fallback)
 ## - Automatic clamping inside the 3-lane guardrails accounting for formation width
 
-@export var keyboard_move_speed: float = 11.0
-@export var drag_sensitivity: float = 1.35
-@export var horizontal_smoothing: float = 18.0
-@export var max_bank_angle_deg: float = 6.0
+@export var keyboard_move_speed: float = 7.5
+@export var drag_sensitivity: float = 1.15
+@export var horizontal_smoothing: float = 13.5
+@export var max_bank_angle_deg: float = 5.0
 
 @onready var formation: SquadFormation = $Formation
 @onready var count_badge: Label3D = get_node_or_null("CountBadge") as Label3D

@@ -172,31 +172,31 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 	match type:
 		ZombieType.BASIC:
 			max_hp = 7.0 * hp_multiplier
-			move_speed = 6.8
+			move_speed = 2.6
 			hit_radius = 0.58
 			_base_scale = 1.35
 			shadow_scale = 1.25
 		ZombieType.RUNNER:
 			max_hp = 4.0 * hp_multiplier
-			move_speed = 10.6
+			move_speed = 5.4
 			hit_radius = 0.52
 			_base_scale = 1.25
 			shadow_scale = 1.15
 		ZombieType.TANK:
 			max_hp = 42.0 * hp_multiplier
-			move_speed = 4.4
+			move_speed = 1.6
 			hit_radius = 0.95
 			_base_scale = 1.85
 			shadow_scale = 2.10
 		ZombieType.EXPLODER:
 			max_hp = 16.0 * hp_multiplier
-			move_speed = 6.0
+			move_speed = 2.2
 			hit_radius = 0.74
 			_base_scale = 1.45
 			shadow_scale = 1.55
 		ZombieType.BOSS:
 			max_hp = 240.0 * hp_multiplier
-			move_speed = 2.4
+			move_speed = 1.2
 			hit_radius = 1.65
 			_base_scale = 2.75
 			shadow_scale = 3.40
@@ -267,7 +267,8 @@ func deactivate() -> void:
 
 func _process(delta: float) -> void:
 	if is_alive:
-		position.z += move_speed * delta
+		# Move toward player at road speed + zombie's own forward ground speed.
+		position.z += (scroll_speed_ref + move_speed) * delta
 		if _hit_flash_timer > 0.0:
 			_hit_flash_timer -= delta
 			if _hit_flash_timer <= 0.0:
@@ -279,8 +280,8 @@ func _process(delta: float) -> void:
 			deactivate()
 
 	elif is_dying:
-		# Boss stays framed on the highway while kneeling & collapsing; regular zombies slide back.
-		var slide_mult := 0.12 if zombie_type == ZombieType.BOSS else 0.75
+		# Boss stays framed while collapsing; regular zombie corpses stay planted on the road.
+		var slide_mult := 0.15 if zombie_type == ZombieType.BOSS else 1.0
 		position.z += scroll_speed_ref * slide_mult * delta
 		_death_timer -= delta
 

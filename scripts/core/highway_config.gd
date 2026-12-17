@@ -34,7 +34,7 @@ const PLAYABLE_HALF_WIDTH: float = TOTAL_ROAD_WIDTH * 0.5 - 0.8 # 5.2 m
 ## Infinite treadmill defaults.
 const SEGMENT_LENGTH: float = 20.0
 const SEGMENT_COUNT: int = 13
-const DEFAULT_SCROLL_SPEED: float = 14.0
+const DEFAULT_SCROLL_SPEED: float = 7.0
 
 ## Enum representing the three tactical highway lanes.
 enum Lane {
