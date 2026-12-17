@@ -241,7 +241,7 @@ func _enter_menu() -> void:
 		squad.set_process_unhandled_input(false)
 		if squad.formation != null:
 			squad.formation.reset_run_bonuses()
-			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 6
+			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 1
 			squad.formation.set_soldier_count(start_cnt, true)
 
 	if menu_panel != null:
@@ -290,7 +290,7 @@ func _start_run_with_config(cfg: LevelConfig) -> void:
 		squad.set_process_unhandled_input(true)
 		if squad.formation != null:
 			squad.formation.reset_run_bonuses()
-			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 6
+			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 1
 			squad.formation.set_soldier_count(start_cnt, true)
 
 	if combat != null:
@@ -540,7 +540,7 @@ func _refresh_menu_ui() -> void:
 	if btn_upg_squad != null:
 		var cost := save_manager.get_upgrade_cost("start_squad")
 		btn_upg_squad.text = "ODDZIAŁ STARTOWY (Poz. %d → %d jedn.)  •  %d zł" % [
-			save_manager.upgrade_start_squad, save_manager.get_starting_soldiers() + 2, cost
+			save_manager.upgrade_start_squad, save_manager.get_starting_soldiers() + 1, cost
 		]
 		btn_upg_squad.disabled = not save_manager.can_afford_upgrade("start_squad")
 

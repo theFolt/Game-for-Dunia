@@ -22,11 +22,3 @@ mesh = SubResource("CylinderMesh_shadow")
 surface_material_override/0 = SubResource("StandardMaterial3D_shadow")
 
 [node name="Visual" type="Node3D" parent="."]
-
-[node name="Sprite" type="AnimatedSprite3D" parent="Visual"]
-offset = Vector2(0, 116)
-pixel_size = 0.0068
-billboard = 2
-shaded = false
-alpha_cut = 2
-texture_filter = 2

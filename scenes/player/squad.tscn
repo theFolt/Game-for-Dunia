@@ -10,13 +10,13 @@ script = ExtResource("1_ctrl")
 [node name="Formation" type="Node3D" parent="."]
 script = ExtResource("2_form")
 soldier_scene = ExtResource("3_soldier")
-starting_soldiers = 6
+starting_soldiers = 1
 
 [node name="CountBadge" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.35, 0)
 billboard = 1
 no_depth_test = true
 modulate = Color(0.45, 0.92, 1, 1)
-text = "6"
+text = "1"
 font_size = 96
 outline_size = 18

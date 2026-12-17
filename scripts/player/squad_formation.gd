@@ -1,22 +1,23 @@
 class_name SquadFormation
 extends Node3D
-## Manages normal soldiers (capped at 120 for 60 FPS), converts any units
-## gained past 120 into permanent-for-run DMG bonus, and hosts recruited
-## Big Soldiers (GiantSquadUnit) inside the squad formation.
+## Manages normal soldiers (base 1, capped at 30 for clean 3D visibility & 60 FPS),
+## converts any units gained past 30 into run DMG bonus, hosts recruited Big Soldiers
+## (GiantSquadUnit), and propagates active Shield visibility to every unit.
 
 signal soldier_count_changed(new_count: int)
 signal overflow_power_gained(added_pct: int, total_pct: int)
 
 @export var soldier_scene: PackedScene
-@export var starting_soldiers: int = 6
-@export var max_soldiers: int = 120
+@export var starting_soldiers: int = 1
+@export var max_soldiers: int = 30
 @export var max_giants_in_squad: int = 4
-@export var column_spacing: float = 0.72
-@export var row_spacing: float = 0.78
-@export var max_columns: int = 7
-@export var soldier_radius: float = 0.30
+@export var column_spacing: float = 0.78
+@export var row_spacing: float = 0.82
+@export var max_columns: int = 6
+@export var soldier_radius: float = 0.34
 
 var overflow_damage_bonus: float = 0.0
+var is_shield_active: bool = false
 
 var _soldiers: Array[SoldierUnit] = []
 var _giants: Array[GiantSquadUnit] = []
@@ -52,8 +53,19 @@ func get_overflow_damage_percent() -> int:
 	return int(round(overflow_damage_bonus * 100.0))
 
 
+func set_shield_active(active: bool) -> void:
+	is_shield_active = active
+	for s in _soldiers:
+		if is_instance_valid(s) and s.has_method("set_shield_active"):
+			s.set_shield_active(active)
+	for g in get_giants():
+		if is_instance_valid(g) and g.has_method("set_shield_active"):
+			g.set_shield_active(active)
+
+
 func reset_run_bonuses() -> void:
 	overflow_damage_bonus = 0.0
+	set_shield_active(false)
 	clear_giants()
 
 
@@ -67,15 +79,18 @@ func clear_giants() -> void:
 func add_giant_member(archetype: int, duration: float = 14.0) -> GiantSquadUnit:
 	_giants = _giants.filter(func(g: GiantSquadUnit) -> bool: return is_instance_valid(g))
 	if _giants.size() >= max_giants_in_squad:
-		# Refresh oldest giant's timer and upgrade its archetype
 		var oldest := _giants[0]
 		oldest.setup(archetype, duration)
+		if oldest.has_method("set_shield_active"):
+			oldest.set_shield_active(is_shield_active)
 		return oldest
 
 	var g := GiantSquadUnit.new()
 	g.name = "GiantSquad_%d" % (_giants.size() + 1)
 	add_child(g)
 	g.setup(archetype, duration)
+	if g.has_method("set_shield_active"):
+		g.set_shield_active(is_shield_active)
 	g.expired.connect(_on_giant_expired)
 	_giants.append(g)
 	_layout_giants()
@@ -92,11 +107,10 @@ func _layout_giants() -> void:
 	var n := _giants.size()
 	if n == 0:
 		return
-	var spacing := 1.45
+	var spacing := 1.5
 	for i in range(n):
 		var x := (float(i) - float(n - 1) * 0.5) * spacing
-		# Place Big Soldiers slightly in front/flanks so they're clearly visible firing forward!
-		_giants[i].target_local_position = Vector3(x, 0.0, -0.85)
+		_giants[i].target_local_position = Vector3(x, 0.0, -0.95)
 
 
 func add_soldiers(amount: int) -> void:
@@ -112,10 +126,10 @@ func remove_soldiers(amount: int) -> void:
 
 
 func set_soldier_count(target_count: int, snap_positions: bool = false) -> void:
-	# Convert any units beyond 120 into squad DMG bonus so the player never stops scaling!
+	# Convert any units gained past 30 into squad DMG bonus!
 	if target_count > max_soldiers:
 		var overflow := target_count - max_soldiers
-		var added := float(overflow) * 0.025 # +2.5% DMG per overflow soldier
+		var added := float(overflow) * 0.04 # +4% DMG per overflow soldier
 		overflow_damage_bonus += added
 		overflow_power_gained.emit(int(round(added * 100.0)), get_overflow_damage_percent())
 
@@ -149,6 +163,8 @@ func _spawn_soldier() -> SoldierUnit:
 
 	unit.name = "Soldier_%03d" % (_soldiers.size() + 1)
 	add_child(unit)
+	if unit.has_method("set_shield_active"):
+		unit.set_shield_active(is_shield_active)
 	return unit
 
 

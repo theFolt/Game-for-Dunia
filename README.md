@@ -1,33 +1,34 @@
 # Game for Dunia
 
-Mobilna gra akcji 2.5D/3D w widoku pionowym **Portrait 9:16** (Godot 4 + GDScript, cel: Android). Akcja toczy się na trzypasmowej autostradzie zawieszonej nad miastem:
-
-- **Lewy pas (Strefa wsparcia):** cokoły z **Gigantem z minigunem** — ostrzelaj cokół lub użyj złota, aby aktywować niszczycielski ogień krzyżowy przez środkowy i prawy pas.
-- **Środkowy pas (Strefa zasobów i przeszkód):** bramki modyfikatorów (`+X`, `x2`, `+20% ogień`, oraz czerwone bramki `-X`, które po ostrzelaniu zamieniają się na plus!), bryłki złota z magnetycznym zbieraniem i niszczalne barykady.
-- **Prawy pas (Główna strefa zagrożenia):** eskalujące fale 4 typów zombie (**Basic**, **Runner**, **Tank**, **Exploder**), rozlewające się na pas środkowy w wyższych falach.
-
-Pełny opis projektu i plan 7 etapów: [`docs/GAME_DESIGN_PLAN.md`](docs/GAME_DESIGN_PLAN.md).
+**Game for Dunia** is a vertical **9:16 3D arcade zombie-shooter runner** built in **Godot 4** (GDScript) for **Android** and desktop. You command a growing squad sprinting down an elevated 3-lane night-city highway surrounded by glowing skyscrapers, fighting off waves of 3D zombies and Boss Mutants.
 
 ---
 
-## Status realizacji — wszystkie 7 etapów ukończone
+## Core Gameplay & Features
 
-- [x] **Etap 1:** Konfiguracja środowiska i repozytorium (Godot 4 Mobile Renderer, Portrait 9:16, `.gitignore`, struktura katalogów, przewodnik eksportu Android).
-- [x] **Etap 2:** Prototyp 3-pasmowej autostrady (*Infinite Treadmill*) i sterowania oddziałem (*One-Thumb Control* + dynamiczna formacja startowa 2×3).
-- [x] **Etap 3:** Auto-strzelanie, zero-alokacyjny `ObjectPool` (pociski + 4 typy zombie), kolizje XZ i Game Over.
-- [x] **Etap 4:** Pełna mechanika 3 pasów — Gigant na cokole z ogniem krzyżowym, ostrzeliwane bramki modyfikatorów, bryłki złota i niszczalne barykady.
-- [x] **Etap 5:** Menu główne z wyborem etapów (8 poziomów + tryb **Endless**), zapis postępu (`user://save_data.json`), 3 stałe ulepszenia, HUD z paskiem postępu oraz ekrany Zwycięstwo / Porażka.
-- [x] **Etap 6:** Oprawa wizualna 2.5D ze sprite'ami wszystkich postaci i rekwizytów, latarnie autostradowe, pływający licznik oddziału, wstrząsy kamery (*camera shake*), hit-flash + knockback oraz 11 efektów dźwiękowych WAV z losowym pitchem.
-- [x] **Etap 7:** Optymalizacja pod Androida (Mobile renderer, ETC2/ASTC, 1024 shadow map, ekran ładowania 9:16, szablon [`export_presets.cfg.template`](export_presets.cfg.template)).
+### 3-Lane Mixed Tactical Highway
+- **One-Thumb Control:** Drag smoothly across all 3 lanes (and *between* lanes) with touch, mouse, or `A`/`D` / arrow keys.
+- **Mixed Dynamic Spawns:** Enemies, modifier gates, recruitable Big Soldier pedestals, barricades, supply crates, and gold ore appear across all 3 lanes so every run stays unpredictable.
+- **Modifier Gates:**
+  - `+X` / `x2` / `+20% Fire Rate` gates scale up your squad.
+  - **Red negative gates (`-X`)** can be shot mid-run to flip them positive (`+1` per hit).
+- **Squad Cap & Overflow Power:** Start each run with **1 soldier** (expandable via upgrades) up to **30 active 3D soldiers** in formation; any extra units gained past 30 automatically convert into **+4% Squad DMG** per unit.
+
+### 3D Units & Special Archetypes
+- **Player Soldiers & Big Soldiers:** 3D stylized soldiers plus recruitable **Giant Commandos** (**Minigun**, **Grenadier**, and **Laser**) that join your squad and fire straight ahead alongside your troops.
+- **5 Zombie Types:** **Basic**, **Runner**, **Exploder** (AoE chain-reaction detonation), **Tank**, and towering **Boss Mutants** every 5th level with a dramatic collapse animation before the Victory screen.
+- **Power-Up Supply Crates:** Collect **Triple Shot**, **Piercing Rounds**, and **Shield** (displays a glowing protective bubble around every unit in your squad).
+
+### Progression, Modes & Audio
+- **Infinite Auto-Generated Levels:** Deterministic per-level seeds with a gentle, steady difficulty ramp; stages complete only after clearing all remaining enemies.
+- **Unlockable Endless Mode:** Unlocks after clearing Level 5 (pure high-score survival without gold farming).
+- **4 Permanent Upgrades & Rotating Missions:** Upgrade **Starting Squad**, **Base Damage**, **Shooting Range**, and **Gold Value** using gold earned from levels and 3 rotating bounties.
+- **Persistent Auto-Save:** Automatically saves atomically to `user://` and mirrors to `Documents/GameForDunia/save_data.json`, with 1-tap **Copy/Restore Save Code** in Settings.
+- **Audio & Mobile Polish:** Looping synthwave BGM, 14 procedural SFX with pitch variation, trauma-based camera shake, Android haptics, Safe Area notch support, Pause menu, Settings, and Credits.
 
 ---
 
-## Jak uruchomić i wyeksportować na Androida
+## Running & Exporting (Godot 4.3+)
 
-1. Otwórz [`project.godot`](project.godot) w **Godot 4.3+** i naciśnij **Play (`F5`)**.
-2. Aby wyeksportować `.apk` / `.aab`, skopiuj `export_presets.cfg.template` do `export_presets.cfg` i postępuj zgodnie z [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md).
-
-### Sterowanie
-- **Android (dotyk):** przeciągaj kciukiem w lewo/prawo (*One-Thumb Control*).
-- **PC (mysz / klawiatura):** przeciąganie LPM albo `A` / `D` / strzałki `←` / `→`.
-- **Strzelanie:** automatyczne (celuj w hordę, czerwone bramki, barykady oraz cokół Giganta na lewym pasie!).
+1. Open [`project.godot`](project.godot) in **Godot 4.3+** and press **Play (`F5`)**.
+2. For Android `.apk` builds, use the included GitHub Actions workflow ([`.github/workflows/android-release.yml`](.github/workflows/android-release.yml)) or copy [`export_presets.cfg.template`](export_presets.cfg.template) to `export_presets.cfg` and follow [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md).

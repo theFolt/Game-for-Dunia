@@ -1,66 +1,60 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=27 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/soldier_unit.gd" id="1_unit"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player_soldier/back_idle.png" id="2_idle"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player_soldier/back_run_1.png" id="3_run1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player_soldier/back_run_2.png" id="4_run2"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player_soldier/back_shoot.png" id="5_shoot"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player_soldier/hit_back.png" id="6_hit"]
-[ext_resource type="Texture2D" path="res://assets/sprites/player_soldier/death.png" id="7_death"]
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_soldier"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": ExtResource("7_death")
-}],
-"loop": false,
-"name": &"death",
-"speed": 5.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": ExtResource("6_hit")
-}],
-"loop": false,
-"name": &"hit",
-"speed": 8.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": ExtResource("2_idle")
-}],
-"loop": true,
-"name": &"idle",
-"speed": 5.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": ExtResource("3_run1")
-}, {
-"duration": 1.0,
-"texture": ExtResource("4_run2")
-}],
-"loop": true,
-"name": &"run",
-"speed": 7.5
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": ExtResource("5_shoot")
-}, {
-"duration": 1.0,
-"texture": ExtResource("3_run1")
-}],
-"loop": true,
-"name": &"shoot",
-"speed": 10.0
-}]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shadow"]
 transparency = 1
 shading_mode = 0
 albedo_color = Color(0.02, 0.03, 0.05, 0.42)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_shield"]
+transparency = 1
+cull_mode = 2
+albedo_color = Color(0.2, 0.82, 1, 0.2)
+roughness = 0.15
+emission_enabled = true
+emission = Color(0.16, 0.78, 1, 1)
+emission_energy_multiplier = 1.4
+rim_enabled = true
+rim = 0.95
+rim_tint = 0.8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_armor"]
+albedo_color = Color(0.15, 0.22, 0.34, 1)
+metallic = 0.2
+roughness = 0.55
+rim_enabled = true
+rim = 0.45
+rim_tint = 0.6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rig"]
+albedo_color = Color(0.08, 0.1, 0.15, 1)
+metallic = 0.25
+roughness = 0.65
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_pants"]
+albedo_color = Color(0.18, 0.24, 0.33, 1)
+roughness = 0.78
+rim_enabled = true
+rim = 0.25
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_skin"]
+albedo_color = Color(0.84, 0.66, 0.54, 1)
+roughness = 0.72
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cyan_glow"]
+shading_mode = 0
+albedo_color = Color(0.28, 0.92, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gunmetal"]
+albedo_color = Color(0.09, 0.1, 0.13, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_muzzle"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(1, 0.86, 0.32, 0.94)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_shadow"]
 top_radius = 0.34
@@ -68,23 +62,195 @@ bottom_radius = 0.34
 height = 0.01
 radial_segments = 16
 
+[sub_resource type="SphereMesh" id="SphereMesh_shield"]
+radius = 0.62
+height = 1.24
+radial_segments = 24
+rings = 12
+
+[sub_resource type="BoxMesh" id="BoxMesh_torso"]
+size = Vector3(0.36, 0.42, 0.22)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rig"]
+size = Vector3(0.38, 0.24, 0.25)
+
+[sub_resource type="BoxMesh" id="BoxMesh_backpack"]
+size = Vector3(0.26, 0.28, 0.14)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pack_light"]
+size = Vector3(0.14, 0.04, 0.02)
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+radius = 0.155
+height = 0.31
+radial_segments = 14
+rings = 8
+
+[sub_resource type="SphereMesh" id="SphereMesh_helmet"]
+radius = 0.175
+height = 0.24
+radial_segments = 14
+rings = 8
+
+[sub_resource type="BoxMesh" id="BoxMesh_visor"]
+size = Vector3(0.24, 0.07, 0.14)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_arm"]
+radius = 0.062
+height = 0.32
+radial_segments = 8
+rings = 4
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_leg"]
+radius = 0.075
+height = 0.38
+radial_segments = 8
+rings = 4
+
+[sub_resource type="BoxMesh" id="BoxMesh_boot"]
+size = Vector3(0.11, 0.12, 0.18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rifle_body"]
+size = Vector3(0.06, 0.09, 0.42)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rifle_barrel"]
+top_radius = 0.018
+bottom_radius = 0.018
+height = 0.24
+radial_segments = 8
+
+[sub_resource type="BoxMesh" id="BoxMesh_rifle_sight"]
+size = Vector3(0.03, 0.035, 0.08)
+
+[sub_resource type="SphereMesh" id="SphereMesh_muzzle"]
+radius = 0.11
+height = 0.22
+radial_segments = 10
+rings = 6
+
 [node name="Soldier" type="Node3D"]
 script = ExtResource("1_unit")
 
 [node name="Shadow" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+cast_shadow = 0
 mesh = SubResource("CylinderMesh_shadow")
 surface_material_override/0 = SubResource("StandardMaterial3D_shadow")
 
+[node name="ShieldBubble" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+visible = false
+cast_shadow = 0
+mesh = SubResource("SphereMesh_shield")
+surface_material_override/0 = SubResource("StandardMaterial3D_shield")
+
 [node name="Visual" type="Node3D" parent="."]
 
-[node name="Sprite" type="AnimatedSprite3D" parent="Visual"]
-offset = Vector2(0, 116)
-pixel_size = 0.0068
-billboard = 2
-shaded = false
-alpha_cut = 2
-texture_filter = 2
-sprite_frames = SubResource("SpriteFrames_soldier")
-animation = &"run"
-autoplay = "run"
+[node name="TorsoPivot" type="Node3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.62, 0)
+
+[node name="Torso" type="MeshInstance3D" parent="Visual/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("BoxMesh_torso")
+surface_material_override/0 = SubResource("StandardMaterial3D_armor")
+
+[node name="ChestRig" type="MeshInstance3D" parent="Visual/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.23, 0.01)
+mesh = SubResource("BoxMesh_rig")
+surface_material_override/0 = SubResource("StandardMaterial3D_rig")
+
+[node name="Backpack" type="MeshInstance3D" parent="Visual/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.22, 0.15)
+mesh = SubResource("BoxMesh_backpack")
+surface_material_override/0 = SubResource("StandardMaterial3D_armor")
+
+[node name="PackLight" type="MeshInstance3D" parent="Visual/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.28, 0.225)
+cast_shadow = 0
+mesh = SubResource("BoxMesh_pack_light")
+surface_material_override/0 = SubResource("StandardMaterial3D_cyan_glow")
+
+[node name="HeadPivot" type="Node3D" parent="Visual/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.46, 0)
+
+[node name="Head" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+mesh = SubResource("SphereMesh_head")
+surface_material_override/0 = SubResource("StandardMaterial3D_skin")
+
+[node name="Helmet" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0.01)
+mesh = SubResource("SphereMesh_helmet")
+surface_material_override/0 = SubResource("StandardMaterial3D_armor")
+
+[node name="Visor" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, -0.11)
+mesh = SubResource("BoxMesh_visor")
+surface_material_override/0 = SubResource("StandardMaterial3D_cyan_glow")
+
+[node name="LeftArmPivot" type="Node3D" parent="Visual/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.939693, -0.34202, 0, 0.34202, 0.939693, -0.23, 0.36, 0)
+
+[node name="LeftArm" type="MeshInstance3D" parent="Visual/TorsoPivot/LeftArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, -0.06)
+mesh = SubResource("CapsuleMesh_arm")
+surface_material_override/0 = SubResource("StandardMaterial3D_pants")
+
+[node name="RightArmPivot" type="Node3D" parent="Visual/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.913545, -0.406737, 0, 0.406737, 0.913545, 0.23, 0.36, 0)
+
+[node name="RightArm" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, -0.08)
+mesh = SubResource("CapsuleMesh_arm")
+surface_material_override/0 = SubResource("StandardMaterial3D_pants")
+
+[node name="Rifle" type="Node3D" parent="Visual/TorsoPivot/RightArmPivot"]
+transform = Transform3D(1, 0, 0, 0, 0.913545, 0.406737, 0, -0.406737, 0.913545, -0.07, -0.16, -0.22)
+
+[node name="Body" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.06)
+mesh = SubResource("BoxMesh_rifle_body")
+surface_material_override/0 = SubResource("StandardMaterial3D_gunmetal")
+
+[node name="Barrel" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
+transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.015, -0.34)
+mesh = SubResource("CylinderMesh_rifle_barrel")
+surface_material_override/0 = SubResource("StandardMaterial3D_gunmetal")
+
+[node name="Sight" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -0.02)
+mesh = SubResource("BoxMesh_rifle_sight")
+surface_material_override/0 = SubResource("StandardMaterial3D_cyan_glow")
+
+[node name="MuzzleFlash" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
+transform = Transform3D(0.95, 0, 0, 0, 0.95, 0, 0, 0, 1.85, 0, 0.015, -0.5)
+visible = false
+cast_shadow = 0
+mesh = SubResource("SphereMesh_muzzle")
+surface_material_override/0 = SubResource("StandardMaterial3D_muzzle")
+
+[node name="LeftLegPivot" type="Node3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 0.56, 0)
+
+[node name="LeftLeg" type="MeshInstance3D" parent="Visual/LeftLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.22, 0)
+mesh = SubResource("CapsuleMesh_leg")
+surface_material_override/0 = SubResource("StandardMaterial3D_pants")
+
+[node name="LeftBoot" type="MeshInstance3D" parent="Visual/LeftLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, -0.02)
+mesh = SubResource("BoxMesh_boot")
+surface_material_override/0 = SubResource("StandardMaterial3D_rig")
+
+[node name="RightLegPivot" type="Node3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.1, 0.56, 0)
+
+[node name="RightLeg" type="MeshInstance3D" parent="Visual/RightLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.22, 0)
+mesh = SubResource("CapsuleMesh_leg")
+surface_material_override/0 = SubResource("StandardMaterial3D_pants")
+
+[node name="RightBoot" type="MeshInstance3D" parent="Visual/RightLegPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, -0.02)
+mesh = SubResource("BoxMesh_boot")
+surface_material_override/0 = SubResource("StandardMaterial3D_rig")

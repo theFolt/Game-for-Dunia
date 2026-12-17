@@ -66,7 +66,7 @@ func is_endless_unlocked() -> bool:
 
 
 func get_starting_soldiers() -> int:
-	return 6 + upgrade_start_squad * 2
+	return 1 + upgrade_start_squad
 
 
 func get_damage_multiplier() -> float:

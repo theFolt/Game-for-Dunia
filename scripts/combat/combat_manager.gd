@@ -385,7 +385,7 @@ func _update_giant_squad_fire(delta: float) -> void:
 
 func _on_overflow_power_gained(added_pct: int, _total_pct: int) -> void:
 	if _squad != null and added_pct > 0:
-		FloatingPopup.spawn(self, _squad.position, "MAX 120! +%d%% DMG" % added_pct, Color(1.0, 0.85, 0.25, 1.0), 92)
+		FloatingPopup.spawn(self, _squad.position, "MAX 30! +%d%% DMG" % added_pct, Color(1.0, 0.85, 0.25, 1.0), 92)
 
 
 func _on_giant_recruited(pedestal: GiantPedestal, archetype: int) -> void:
@@ -659,6 +659,8 @@ func _apply_powerup(crate: PowerUpCrate) -> void:
 			piercing_timer = 8.0
 		PowerUpCrate.PowerUpType.SHIELD:
 			shield_charges = mini(4, shield_charges + 2)
+			if _squad != null and _squad.formation != null:
+				_squad.formation.set_shield_active(shield_charges > 0)
 
 	FloatingPopup.spawn(self, crate.position, crate.get_display_name(), Color(0.35, 0.96, 1.0, 1.0), 90)
 	if _missions != null:
@@ -699,6 +701,9 @@ func _apply_squad_loss(amount: int, hit_pos: Vector3) -> void:
 		shield_charges -= 1
 		remaining -= 1
 		FloatingPopup.spawn(self, hit_pos, "TARCZA!", Color(0.32, 0.96, 0.56, 1.0), 82)
+
+	if _squad != null and _squad.formation != null:
+		_squad.formation.set_shield_active(shield_charges > 0)
 
 	if remaining <= 0:
 		return

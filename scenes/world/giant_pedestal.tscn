@@ -1,7 +1,6 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/giant_pedestal.gd" id="1_giant"]
-[ext_resource type="Texture2D" path="res://assets/sprites/giant_commando/front_pedestal.png" id="2_tex"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
 transparency = 1
@@ -14,6 +13,40 @@ bottom_radius = 1.25
 height = 0.04
 radial_segments = 24
 
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_stone"]
+albedo_color = Color(0.13, 0.16, 0.24, 1)
+roughness = 0.85
+metallic = 0.1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_plinth"]
+top_radius = 1.02
+bottom_radius = 1.18
+height = 0.3
+radial_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tech"]
+albedo_color = Color(0.18, 0.23, 0.34, 1)
+roughness = 0.45
+metallic = 0.55
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_core"]
+top_radius = 0.86
+bottom_radius = 0.94
+height = 0.24
+radial_segments = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rune"]
+albedo_color = Color(0.24, 0.85, 1, 1)
+emission_enabled = true
+emission = Color(0.2, 0.78, 1, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rune"]
+top_radius = 0.98
+bottom_radius = 0.98
+height = 0.06
+radial_segments = 8
+
 [node name="GiantPedestal" type="Node3D"]
 script = ExtResource("1_giant")
 
@@ -22,14 +55,25 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.03, 0)
 mesh = SubResource("CylinderMesh_glow")
 surface_material_override/0 = SubResource("StandardMaterial3D_glow")
 
-[node name="Sprite" type="Sprite3D" parent="."]
-offset = Vector2(0, 148)
-pixel_size = 0.0092
-billboard = 2
-shaded = false
-alpha_cut = 2
-texture_filter = 2
-texture = ExtResource("2_tex")
+[node name="PedestalBase" type="Node3D" parent="."]
+
+[node name="StonePlinth" type="MeshInstance3D" parent="PedestalBase"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0)
+mesh = SubResource("CylinderMesh_plinth")
+surface_material_override/0 = SubResource("StandardMaterial3D_stone")
+
+[node name="TechCore" type="MeshInstance3D" parent="PedestalBase"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, 0)
+mesh = SubResource("CylinderMesh_core")
+surface_material_override/0 = SubResource("StandardMaterial3D_tech")
+
+[node name="RuneRing" type="MeshInstance3D" parent="PedestalBase"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.31, 0)
+mesh = SubResource("CylinderMesh_rune")
+surface_material_override/0 = SubResource("StandardMaterial3D_rune")
+
+[node name="StatuePivot" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.54, 0)
 
 [node name="StatusLabel" type="Label3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, 0)
