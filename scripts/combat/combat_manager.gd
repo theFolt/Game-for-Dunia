@@ -134,13 +134,13 @@ func _update_zombie_spawner(delta: float) -> void:
 
 
 func _spawn_zombie_pack() -> void:
-	var pack_size := mini(10, 2 + current_wave + int(_level_cfg.difficulty) + randi_range(0, 1))
-	var hp_mult := _level_cfg.difficulty * (1.0 + float(current_wave - 1) * 0.12)
+	var pack_size := mini(9, 2 + int(floor(float(current_wave) * 0.7)) + int(floor(_level_cfg.difficulty * 0.8)) + randi_range(0, 1))
+	var hp_mult := _level_cfg.difficulty * (1.0 + float(current_wave - 1) * 0.07)
 	var scroll_speed := _highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED
 
-	# Right lane is primary; Center lane spill begins at Wave 2 on harder levels or Wave 3 on Level 1.
-	var spill_wave := 2 if _level_cfg.level_id >= 3 else 3
-	var spill_to_center := current_wave >= spill_wave and randf() < minf(0.55, 0.25 + float(current_wave - spill_wave) * 0.08)
+	# Right lane is primary; Center lane spill begins gently from Wave 3+ (or Wave 2 on Level 5+).
+	var spill_wave := 2 if _level_cfg.level_id >= 5 else 3
+	var spill_to_center := current_wave >= spill_wave and randf() < minf(0.48, 0.20 + float(current_wave - spill_wave) * 0.07)
 
 	for i in range(pack_size):
 		var node := zombie_pool.acquire()
@@ -163,18 +163,29 @@ func _spawn_zombie_pack() -> void:
 
 func _pick_zombie_type() -> ZombieUnit.ZombieType:
 	var roll := randf()
-	if current_wave == 1 and _level_cfg.level_id == 1:
+	var lvl := _level_cfg.level_id
+
+	if lvl < _level_cfg.runner_unlock_level:
 		return ZombieUnit.ZombieType.BASIC
-	elif current_wave == 1 or (current_wave == 2 and _level_cfg.level_id <= 2):
-		return ZombieUnit.ZombieType.RUNNER if roll < 0.32 else ZombieUnit.ZombieType.BASIC
-	else:
-		if roll < 0.10:
-			return ZombieUnit.ZombieType.TANK
-		elif roll < 0.22:
+	if lvl < _level_cfg.exploder_unlock_level:
+		return ZombieUnit.ZombieType.RUNNER if roll < 0.25 else ZombieUnit.ZombieType.BASIC
+	if lvl < _level_cfg.tank_unlock_level:
+		if roll < 0.12:
 			return ZombieUnit.ZombieType.EXPLODER
-		elif roll < 0.50:
+		elif roll < 0.36:
 			return ZombieUnit.ZombieType.RUNNER
 		return ZombieUnit.ZombieType.BASIC
+
+	# Level 6+: all 4 types appear, with Tank & Exploder probabilities ramping very slowly.
+	var tank_chance := minf(0.14, 0.05 + float(lvl - 6) * 0.005)
+	var exploder_chance := minf(0.18, 0.10 + float(lvl - 4) * 0.004)
+	if roll < tank_chance:
+		return ZombieUnit.ZombieType.TANK
+	elif roll < tank_chance + exploder_chance:
+		return ZombieUnit.ZombieType.EXPLODER
+	elif roll < tank_chance + exploder_chance + 0.26:
+		return ZombieUnit.ZombieType.RUNNER
+	return ZombieUnit.ZombieType.BASIC
 
 
 func _update_auto_fire(delta: float) -> void:

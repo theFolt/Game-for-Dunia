@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1_gm"]
 [ext_resource type="Script" path="res://scripts/core/save_manager.gd" id="2_save"]
@@ -45,12 +45,12 @@ content_margin_right = 20.0
 content_margin_bottom = 14.0
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
-bg_color = Color(0.06, 0.09, 0.15, 0.88)
+bg_color = Color(0.06, 0.09, 0.15, 0.9)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.32, 0.68, 0.96, 0.7)
+border_color = Color(0.32, 0.68, 0.96, 0.75)
 corner_radius_top_left = 22
 corner_radius_top_right = 22
 corner_radius_bottom_right = 22
@@ -73,6 +73,29 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_level_badge"]
+bg_color = Color(0.11, 0.18, 0.29, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.42, 0.88, 1, 0.85)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+content_margin_left = 18.0
+content_margin_top = 12.0
+content_margin_right = 18.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_danger_btn"]
+bg_color = Color(0.62, 0.16, 0.2, 0.95)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_gm")
@@ -182,7 +205,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.75, 0.9, 1, 1)
 theme_override_font_sizes/font_size = 24
-text = "ETAP 1  •  0% (0 / 240 m)"
+text = "LEVEL 1 (Dystrykt Północny)  •  0% (0 / 220 m)"
 horizontal_alignment = 1
 
 [node name="StatsLabel" type="Label" parent="UI/TopPanel/VBox"]
@@ -236,19 +259,19 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_card")
 
 [node name="VBox" type="VBoxContainer" parent="UI/MainMenuPanel/Center/Card"]
 layout_mode = 2
-theme_override_constants/separation = 22
+theme_override_constants/separation = 20
 
 [node name="Title" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.88, 1, 1)
-theme_override_font_sizes/font_size = 68
+theme_override_font_sizes/font_size = 66
 text = "GAME FOR DUNIA"
 horizontal_alignment = 1
 
 [node name="Subtitle" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.84, 0.9, 0.96, 0.9)
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 24
 text = "Lewy: Gigant  •  Środek: Bramki i Złoto  •  Prawy: Horda"
 horizontal_alignment = 1
 
@@ -256,45 +279,54 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
-theme_override_font_sizes/font_size = 40
+theme_override_font_sizes/font_size = 38
 text = "ZŁOTO: 0"
 horizontal_alignment = 1
 
-[node name="LevelRow" type="HBoxContainer" parent="UI/MainMenuPanel/Center/Card/VBox"]
+[node name="LevelBadge" type="PanelContainer" parent="UI/MainMenuPanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_level_badge")
+
+[node name="LevelVBox" type="VBoxContainer" parent="UI/MainMenuPanel/Center/Card/VBox/LevelBadge"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LevelRow" type="HBoxContainer" parent="UI/MainMenuPanel/Center/Card/VBox/LevelBadge/LevelVBox"]
 layout_mode = 2
 theme_override_constants/separation = 16
 alignment = 1
 
-[node name="BtnPrevLevel" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox/LevelRow"]
-custom_minimum_size = Vector2(110, 76)
+[node name="BtnPrevLevel" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox/LevelBadge/LevelVBox/LevelRow"]
+custom_minimum_size = Vector2(104, 72)
 layout_mode = 2
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 36
 text = "◀"
 
-[node name="MenuLevelLabel" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox/LevelRow"]
+[node name="MenuLevelLabel" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox/LevelBadge/LevelVBox/LevelRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 42
-text = "ETAP 1"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 48
+text = "LEVEL 1"
 horizontal_alignment = 1
 
-[node name="BtnNextLevel" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox/LevelRow"]
-custom_minimum_size = Vector2(110, 76)
+[node name="BtnNextLevel" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox/LevelBadge/LevelVBox/LevelRow"]
+custom_minimum_size = Vector2(104, 72)
 layout_mode = 2
-theme_override_font_sizes/font_size = 38
+theme_override_font_sizes/font_size = 36
 text = "▶"
 
-[node name="MenuLevelInfo" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
+[node name="MenuLevelInfo" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox/LevelBadge/LevelVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.74, 0.84, 0.94, 1)
-theme_override_font_sizes/font_size = 26
-text = "Cel: 240 m  |  Premia: +40 złota"
+theme_override_colors/font_color = Color(0.74, 0.86, 0.96, 1)
+theme_override_font_sizes/font_size = 24
+text = "Dystrykt Północny  •  Cel: 220 m  •  Trudność: 0.75x  •  +33 zł"
 horizontal_alignment = 1
 
 [node name="BtnStart" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
-custom_minimum_size = Vector2(0, 108)
+custom_minimum_size = Vector2(0, 104)
 layout_mode = 2
 theme_override_font_sizes/font_size = 44
 theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
@@ -303,37 +335,185 @@ text = "START"
 [node name="UpgHeader" type="Label" parent="UI/MainMenuPanel/Center/Card/VBox"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.82, 0.35, 1)
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 28
 text = "STAŁE ULEPSZENIA"
 horizontal_alignment = 1
 
 [node name="BtnUpgSquad" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 25
 text = "ODDZIAŁ STARTOWY (Poz. 0 → 8 jedn.)  •  30 zł"
 
 [node name="BtnUpgDamage" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 25
 text = "OBRAŻENIA (Poz. 0 → +20%)  •  25 zł"
 
 [node name="BtnUpgGold" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 78)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 25
 text = "WARTOŚĆ ZŁOTA (Poz. 0 → +25%)  •  25 zł"
 
-[node name="BtnMuteMenu" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
+[node name="BtnSettings" type="Button" parent="UI/MainMenuPanel/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "⚙  USTAWIENIA / CREDITS"
+
+[node name="SettingsPanel" type="CenterContainer" parent="UI"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 66)
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/SettingsPanel"]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="UI/SettingsPanel/Card"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Title" type="Label" parent="UI/SettingsPanel/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 54
+text = "USTAWIENIA"
+horizontal_alignment = 1
+
+[node name="BtnSettingsMute" type="Button" parent="UI/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "DŹWIĘK (SFX): WŁ."
+
+[node name="VolumeLabel" type="Label" parent="UI/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 26
-text = "DŹWIĘK: WŁ."
+text = "Głośność SFX: 85%"
+horizontal_alignment = 1
+
+[node name="VolumeSlider" type="HSlider" parent="UI/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+max_value = 100.0
+step = 5.0
+value = 85.0
+
+[node name="BtnSettingsShake" type="Button" parent="UI/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 76)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "WSTRZĄSY KAMERY: WŁ."
+
+[node name="SensLabel" type="Label" parent="UI/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "Czułość sterowania: 1.35x"
+horizontal_alignment = 1
+
+[node name="SensSlider" type="HSlider" parent="UI/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+min_value = 0.7
+max_value = 2.2
+step = 0.05
+value = 1.35
+
+[node name="BtnOpenCredits" type="Button" parent="UI/SettingsPanel/Card/VBox"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "CREDITS / AUTORZY"
+
+[node name="BtnResetSave" type="Button" parent="UI/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 70)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_btn")
+text = "RESETUJ POSTĘP"
+
+[node name="BtnCloseSettings" type="Button" parent="UI/SettingsPanel/Card/VBox"]
+custom_minimum_size = Vector2(0, 80)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "WRÓĆ"
+
+[node name="CreditsPanel" type="CenterContainer" parent="UI"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/CreditsPanel"]
+custom_minimum_size = Vector2(880, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="UI/CreditsPanel/Card"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="UI/CreditsPanel/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_font_sizes/font_size = 56
+text = "CREDITS"
+horizontal_alignment = 1
+
+[node name="Badge" type="Label" parent="UI/CreditsPanel/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "100% AI-GENERATED PROJECT"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="UI/CreditsPanel/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 1)
+theme_override_font_sizes/font_size = 28
+text = "This entire project is completely AI-generated.
+
+ALL OF THE HARD WORK:
+Antigravity (AI)
+• Game architecture, Godot 4 scenes & GDScript
+• 3-lane highway, combat, pooling & level generator
+• Sprite slicing, transparency & animation setup
+• Procedural WAV sound effects, UI & Android tuning
+
+WRITING THE PROMPTS:
+theFolt (Human)
+• Just been writing prompts and giving ideas!
+
+Built with Godot 4 & pure AI teamwork."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BtnCloseCredits" type="Button" parent="UI/CreditsPanel/Card/VBox"]
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "WRÓĆ DO USTAWIEŃ"
 
 [node name="EndScreenPanel" type="CenterContainer" parent="UI"]
 unique_name_in_owner = true
@@ -373,7 +553,7 @@ custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
 theme_override_font_sizes/font_size = 38
 theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
-text = "NASTĘPNY ETAP"
+text = "LEVEL 2  ▶"
 
 [node name="BtnEndMenu" type="Button" parent="UI/EndScreenPanel/Card/VBox"]
 custom_minimum_size = Vector2(0, 82)
@@ -383,12 +563,20 @@ text = "MENU / ULEPSZENIA"
 
 [connection signal="pressed" from="UI/TopPanel/VBox/HeaderRow/BtnMuteHud" to="." method="_on_btn_toggle_mute_pressed"]
 [connection signal="pressed" from="UI/TopPanel/VBox/HeaderRow/BtnMenuHud" to="." method="_on_btn_back_to_menu_pressed"]
-[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/LevelRow/BtnPrevLevel" to="." method="_on_btn_prev_level_pressed"]
-[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/LevelRow/BtnNextLevel" to="." method="_on_btn_next_level_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/LevelBadge/LevelVBox/LevelRow/BtnPrevLevel" to="." method="_on_btn_prev_level_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/LevelBadge/LevelVBox/LevelRow/BtnNextLevel" to="." method="_on_btn_next_level_pressed"]
 [connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnStart" to="." method="_on_btn_start_pressed"]
 [connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnUpgSquad" to="." method="_on_btn_upg_squad_pressed"]
 [connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnUpgDamage" to="." method="_on_btn_upg_damage_pressed"]
 [connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnUpgGold" to="." method="_on_btn_upg_gold_pressed"]
-[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnMuteMenu" to="." method="_on_btn_toggle_mute_pressed"]
+[connection signal="pressed" from="UI/MainMenuPanel/Center/Card/VBox/BtnSettings" to="." method="_on_btn_open_settings_pressed"]
+[connection signal="pressed" from="UI/SettingsPanel/Card/VBox/BtnSettingsMute" to="." method="_on_btn_toggle_mute_pressed"]
+[connection signal="value_changed" from="UI/SettingsPanel/Card/VBox/VolumeSlider" to="." method="_on_volume_slider_changed"]
+[connection signal="pressed" from="UI/SettingsPanel/Card/VBox/BtnSettingsShake" to="." method="_on_btn_toggle_shake_pressed"]
+[connection signal="value_changed" from="UI/SettingsPanel/Card/VBox/SensSlider" to="." method="_on_sens_slider_changed"]
+[connection signal="pressed" from="UI/SettingsPanel/Card/VBox/BtnOpenCredits" to="." method="_on_btn_open_credits_pressed"]
+[connection signal="pressed" from="UI/SettingsPanel/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
+[connection signal="pressed" from="UI/SettingsPanel/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
+[connection signal="pressed" from="UI/CreditsPanel/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]
 [connection signal="pressed" from="UI/EndScreenPanel/Card/VBox/BtnEndPrimary" to="." method="_on_btn_end_primary_pressed"]
 [connection signal="pressed" from="UI/EndScreenPanel/Card/VBox/BtnEndMenu" to="." method="_on_btn_back_to_menu_pressed"]

@@ -5,6 +5,7 @@ extends Camera3D
 @export var max_shake_offset: float = 0.32
 @export var shake_decay: float = 4.2
 
+var shake_enabled: bool = true
 var _base_position: Vector3
 var _trauma: float = 0.0
 
@@ -14,6 +15,8 @@ func _ready() -> void:
 
 
 func add_shake(amount: float) -> void:
+	if not shake_enabled:
+		return
 	_trauma = minf(1.0, _trauma + amount)
 
 

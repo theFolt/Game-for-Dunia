@@ -1,28 +1,29 @@
 class_name SaveManager
 extends Node
-## Persistent JSON progression storage (user://save_data.json).
+## Persistent JSON progression & settings storage (user://save_data.json).
 ##
-## Tracks total gold, unlocked levels (1..8 + Endless), best Endless records,
-## audio mute preference, and the 3 permanent meta-upgrades:
-## 1. Starting Squad Size (+2 soldiers per level)
-## 2. Base Damage (+20% per level)
-## 3. Gold Value (+25% per level)
+## Tracks total gold, infinite unlocked level number, permanent meta-upgrades,
+## and player settings (mute, SFX volume, camera shake, drag sensitivity).
 
 signal data_changed
 
 const SAVE_PATH: String = "user://save_data.json"
-const MAX_HANDCRAFTED_LEVEL: int = 8
 
+# Progression
 var total_gold: int = 0
 var unlocked_level: int = 1
 var selected_level: int = 1
-var best_endless_kills: int = 0
-var best_endless_distance: int = 0
-var is_muted: bool = false
 
+# Permanent upgrades
 var upgrade_start_squad: int = 0
 var upgrade_damage: int = 0
 var upgrade_gold_value: int = 0
+
+# Player settings
+var is_muted: bool = false
+var sfx_volume: float = 0.85
+var camera_shake_enabled: bool = true
+var drag_sensitivity: float = 1.35
 
 
 func _ready() -> void:
@@ -54,7 +55,7 @@ func get_upgrade_cost(upgrade_key: String) -> int:
 		"gold_value":
 			lvl = upgrade_gold_value
 			base = 25
-	return int(round(float(base) * pow(1.55, float(lvl))))
+	return int(round(float(base) * pow(1.50, float(lvl))))
 
 
 func can_afford_upgrade(upgrade_key: String) -> bool:
@@ -91,15 +92,19 @@ func add_gold(amount: int) -> void:
 
 
 func record_level_victory(level_number: int) -> void:
-	if level_number >= unlocked_level and unlocked_level <= MAX_HANDCRAFTED_LEVEL:
-		unlocked_level = mini(MAX_HANDCRAFTED_LEVEL + 1, level_number + 1)
+	if level_number >= unlocked_level:
+		unlocked_level = level_number + 1
 	save_data()
 	data_changed.emit()
 
 
-func record_endless_result(kills: int, distance_m: int) -> void:
-	best_endless_kills = maxi(best_endless_kills, kills)
-	best_endless_distance = maxi(best_endless_distance, distance_m)
+func reset_progress() -> void:
+	total_gold = 0
+	unlocked_level = 1
+	selected_level = 1
+	upgrade_start_squad = 0
+	upgrade_damage = 0
+	upgrade_gold_value = 0
 	save_data()
 	data_changed.emit()
 
@@ -109,12 +114,13 @@ func save_data() -> void:
 		"total_gold": total_gold,
 		"unlocked_level": unlocked_level,
 		"selected_level": selected_level,
-		"best_endless_kills": best_endless_kills,
-		"best_endless_distance": best_endless_distance,
-		"is_muted": is_muted,
 		"upgrade_start_squad": upgrade_start_squad,
 		"upgrade_damage": upgrade_damage,
 		"upgrade_gold_value": upgrade_gold_value,
+		"is_muted": is_muted,
+		"sfx_volume": sfx_volume,
+		"camera_shake_enabled": camera_shake_enabled,
+		"drag_sensitivity": drag_sensitivity,
 	}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file != null:
@@ -134,13 +140,14 @@ func load_data() -> void:
 		return
 
 	var d: Dictionary = parsed
-	total_gold = int(d.get("total_gold", 0))
-	unlocked_level = clampi(int(d.get("unlocked_level", 1)), 1, MAX_HANDCRAFTED_LEVEL + 1)
-	selected_level = clampi(int(d.get("selected_level", 1)), 1, MAX_HANDCRAFTED_LEVEL + 1)
-	best_endless_kills = int(d.get("best_endless_kills", 0))
-	best_endless_distance = int(d.get("best_endless_distance", 0))
-	is_muted = bool(d.get("is_muted", false))
+	total_gold = maxi(0, int(d.get("total_gold", 0)))
+	unlocked_level = maxi(1, int(d.get("unlocked_level", 1)))
+	selected_level = clampi(int(d.get("selected_level", 1)), 1, unlocked_level)
 	upgrade_start_squad = maxi(0, int(d.get("upgrade_start_squad", 0)))
 	upgrade_damage = maxi(0, int(d.get("upgrade_damage", 0)))
 	upgrade_gold_value = maxi(0, int(d.get("upgrade_gold_value", 0)))
+	is_muted = bool(d.get("is_muted", false))
+	sfx_volume = clampf(float(d.get("sfx_volume", 0.85)), 0.0, 1.0)
+	camera_shake_enabled = bool(d.get("camera_shake_enabled", true))
+	drag_sensitivity = clampf(float(d.get("drag_sensitivity", 1.35)), 0.7, 2.2)
 	data_changed.emit()

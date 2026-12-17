@@ -8,6 +8,7 @@ extends Node
 const POOL_SIZE: int = 12
 
 var is_muted: bool = false
+var master_volume: float = 0.85
 var _players: Array[AudioStreamPlayer] = []
 var _streams: Dictionary = {}
 var _last_played_ms: Dictionary = {}
@@ -41,7 +42,7 @@ func _load_sfx(key: String, path: String) -> void:
 
 
 func play(sfx_name: String, volume_db: float = -6.0, pitch_jitter: float = 0.08, min_interval_ms: int = 35) -> void:
-	if is_muted or not _streams.has(sfx_name) or _players.is_empty():
+	if is_muted or master_volume <= 0.01 or not _streams.has(sfx_name) or _players.is_empty():
 		return
 
 	var now := Time.get_ticks_msec()
@@ -53,6 +54,6 @@ func play(sfx_name: String, volume_db: float = -6.0, pitch_jitter: float = 0.08,
 	var player := _players[_next_player_idx]
 	_next_player_idx = (_next_player_idx + 1) % _players.size()
 	player.stream = _streams[sfx_name]
-	player.volume_db = volume_db
+	player.volume_db = volume_db + linear_to_db(master_volume)
 	player.pitch_scale = randf_range(1.0 - pitch_jitter, 1.0 + pitch_jitter)
 	player.play()

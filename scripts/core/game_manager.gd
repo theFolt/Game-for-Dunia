@@ -1,9 +1,10 @@
 class_name GameManager
 extends Node
-## Top-level game flow controller (Main Menu -> Active Run -> Victory / Defeat).
+## Top-level game flow controller (Main Menu -> Settings / Credits -> Active Run -> Victory / Defeat).
 ##
-## Coordinates SaveManager, AudioManager, LevelConfig, InfiniteHighway,
-## SquadController, LaneObjectSpawner, CombatManager, CameraController, and UI.
+## Coordinates SaveManager, AudioManager, LevelConfig (auto-generated infinite levels
+## with very slow difficulty ramp), InfiniteHighway, SquadController, LaneObjectSpawner,
+## CombatManager, CameraController, and UI.
 
 enum GameState {
 	MENU,
@@ -36,7 +37,17 @@ enum GameState {
 @onready var btn_upg_squad: Button = %BtnUpgSquad
 @onready var btn_upg_damage: Button = %BtnUpgDamage
 @onready var btn_upg_gold: Button = %BtnUpgGold
-@onready var btn_mute_menu: Button = %BtnMuteMenu
+
+# Settings & Credits
+@onready var settings_panel: Control = %SettingsPanel
+@onready var btn_settings_mute: Button = %BtnSettingsMute
+@onready var volume_label: Label = %VolumeLabel
+@onready var volume_slider: HSlider = %VolumeSlider
+@onready var btn_settings_shake: Button = %BtnSettingsShake
+@onready var sens_label: Label = %SensLabel
+@onready var sens_slider: HSlider = %SensSlider
+@onready var btn_reset_save: Button = %BtnResetSave
+@onready var credits_panel: Control = %CreditsPanel
 
 # End Screen (Victory / Defeat)
 @onready var end_panel: Control = %EndScreenPanel
@@ -46,11 +57,11 @@ enum GameState {
 
 var state: GameState = GameState.MENU
 var _current_level: LevelConfig
+var _reset_confirm_pending: bool = false
 
 
 func _ready() -> void:
-	if save_manager != null and audio_manager != null:
-		audio_manager.is_muted = save_manager.is_muted
+	_apply_saved_settings()
 
 	if lane_spawner != null:
 		lane_spawner.setup(highway)
@@ -65,20 +76,32 @@ func _ready() -> void:
 	_enter_menu()
 
 
+func _apply_saved_settings() -> void:
+	if save_manager == null:
+		return
+	if audio_manager != null:
+		audio_manager.is_muted = save_manager.is_muted
+		audio_manager.master_volume = save_manager.sfx_volume
+	if camera != null:
+		camera.shake_enabled = save_manager.camera_shake_enabled
+	if squad != null:
+		squad.drag_sensitivity = save_manager.drag_sensitivity
+
+
 func _process(_delta: float) -> void:
 	if state != GameState.PLAYING:
 		return
 
 	_update_hud()
 
-	# Check stage completion for campaign levels 1..8
-	if _current_level != null and not _current_level.is_endless and highway != null:
+	if _current_level != null and highway != null:
 		if highway.distance_traveled >= _current_level.target_distance:
 			_trigger_victory()
 
 
 func _enter_menu() -> void:
 	state = GameState.MENU
+	_reset_confirm_pending = false
 
 	if highway != null:
 		highway.is_scrolling = true
@@ -98,6 +121,10 @@ func _enter_menu() -> void:
 
 	if menu_panel != null:
 		menu_panel.visible = true
+	if settings_panel != null:
+		settings_panel.visible = false
+	if credits_panel != null:
+		credits_panel.visible = false
 	if hud_top != null:
 		hud_top.visible = false
 	if end_panel != null:
@@ -111,8 +138,14 @@ func _start_selected_level() -> void:
 	_current_level = LevelConfig.get_level(level_id)
 	state = GameState.PLAYING
 
+	_apply_saved_settings()
+
 	if menu_panel != null:
 		menu_panel.visible = false
+	if settings_panel != null:
+		settings_panel.visible = false
+	if credits_panel != null:
+		credits_panel.visible = false
 	if end_panel != null:
 		end_panel.visible = false
 	if hud_top != null:
@@ -158,9 +191,8 @@ func _trigger_victory() -> void:
 		save_manager.add_gold(total_earned)
 		if _current_level != null:
 			save_manager.record_level_victory(_current_level.level_id)
-			if _current_level.level_id < LevelConfig.ENDLESS_LEVEL_ID:
-				save_manager.selected_level = mini(save_manager.unlocked_level, _current_level.level_id + 1)
-				save_manager.save_data()
+			save_manager.selected_level = _current_level.level_id + 1
+			save_manager.save_data()
 
 	if audio_manager != null:
 		audio_manager.play("victory", -3.0, 0.0, 200)
@@ -169,11 +201,11 @@ func _trigger_victory() -> void:
 		end_title.text = "ZWYCIĘSTWO!"
 		end_title.add_theme_color_override("font_color", Color(0.32, 0.96, 0.56, 1.0))
 	if end_summary != null:
-		end_summary.text = "%s ukończony!\nPokonane zombie: %d\nZłoto z biegu: +%d   |   Premia: +%d\nRazem zdobyto: +%d złota" % [
-			_current_level.title, kills, run_gold, bonus, total_earned
+		end_summary.text = "%s (%s) ukończony!\nPokonane zombie: %d\nZłoto z biegu: +%d   |   Premia: +%d\nRazem zdobyto: +%d złota" % [
+			_current_level.title, _current_level.sector_name, kills, run_gold, bonus, total_earned
 		]
 	if btn_end_primary != null:
-		btn_end_primary.text = "NASTĘPNY ETAP"
+		btn_end_primary.text = "LEVEL %d  ▶" % (_current_level.level_id + 1)
 	if end_panel != null:
 		end_panel.visible = true
 
@@ -192,8 +224,6 @@ func _on_combat_game_over(total_kills: int, wave_reached: int, run_gold: int) ->
 	var dist := int(highway.distance_traveled) if highway != null else 0
 	if save_manager != null:
 		save_manager.add_gold(run_gold)
-		if _current_level != null and _current_level.is_endless:
-			save_manager.record_endless_result(total_kills, dist)
 
 	if audio_manager != null:
 		audio_manager.play("defeat", -4.0, 0.0, 200)
@@ -218,19 +248,14 @@ func _update_hud() -> void:
 
 	var dist := highway.distance_traveled if highway != null else 0.0
 	if progress_bar != null:
-		if _current_level.is_endless:
-			progress_bar.max_value = 100.0
-			progress_bar.value = fmod(dist, 100.0)
-		else:
-			progress_bar.max_value = _current_level.target_distance
-			progress_bar.value = minf(dist, _current_level.target_distance)
+		progress_bar.max_value = _current_level.target_distance
+		progress_bar.value = minf(dist, _current_level.target_distance)
 
 	if progress_label != null:
-		if _current_level.is_endless:
-			progress_label.text = "ENDLESS  •  %d m" % int(dist)
-		else:
-			var pct := int(clampf(dist / maxf(1.0, _current_level.target_distance), 0.0, 1.0) * 100.0)
-			progress_label.text = "%s  •  %d%% (%d / %d m)" % [_current_level.title, pct, int(dist), int(_current_level.target_distance)]
+		var pct := int(clampf(dist / maxf(1.0, _current_level.target_distance), 0.0, 1.0) * 100.0)
+		progress_label.text = "%s (%s)  •  %d%% (%d / %d m)" % [
+			_current_level.title, _current_level.sector_name, pct, int(dist), int(_current_level.target_distance)
+		]
 
 	if hud_gold_label != null and combat != null:
 		hud_gold_label.text = "ZŁOTO: %d" % combat.run_gold
@@ -251,12 +276,11 @@ func _refresh_menu_ui() -> void:
 	if menu_gold_label != null:
 		menu_gold_label.text = "ZŁOTO: %d" % save_manager.total_gold
 	if menu_level_label != null:
-		menu_level_label.text = cfg.title
+		menu_level_label.text = "LEVEL %d" % cfg.level_id
 	if menu_level_info != null:
-		if cfg.is_endless:
-			menu_level_info.text = "Rekord: %d m  |  %d zabitych" % [save_manager.best_endless_distance, save_manager.best_endless_kills]
-		else:
-			menu_level_info.text = "Cel: %d m  |  Premia: +%d złota" % [int(cfg.target_distance), cfg.victory_bonus_gold]
+		menu_level_info.text = "%s  •  Cel: %d m  •  Trudność: %.2fx  •  +%d zł" % [
+			cfg.sector_name, int(cfg.target_distance), cfg.difficulty, cfg.victory_bonus_gold
+		]
 
 	if btn_upg_squad != null:
 		var cost := save_manager.get_upgrade_cost("start_squad")
@@ -279,18 +303,32 @@ func _refresh_menu_ui() -> void:
 		]
 		btn_upg_gold.disabled = not save_manager.can_afford_upgrade("gold_value")
 
-	_refresh_mute_buttons()
+	_refresh_settings_ui()
 
 
-func _refresh_mute_buttons() -> void:
-	var txt := "DŹWIĘK: WYŁ." if (audio_manager != null and audio_manager.is_muted) else "DŹWIĘK: WŁ."
-	if btn_mute_menu != null:
-		btn_mute_menu.text = txt
+func _refresh_settings_ui() -> void:
+	if save_manager == null:
+		return
+
 	if btn_mute_hud != null:
-		btn_mute_hud.text = "🔇" if (audio_manager != null and audio_manager.is_muted) else "🔊"
+		btn_mute_hud.text = "🔇" if save_manager.is_muted else "🔊"
+	if btn_settings_mute != null:
+		btn_settings_mute.text = "DŹWIĘK (SFX): WYŁ." if save_manager.is_muted else "DŹWIĘK (SFX): WŁ."
+	if volume_slider != null:
+		volume_slider.set_value_no_signal(save_manager.sfx_volume * 100.0)
+	if volume_label != null:
+		volume_label.text = "Głośność SFX: %d%%" % int(round(save_manager.sfx_volume * 100.0))
+	if btn_settings_shake != null:
+		btn_settings_shake.text = "WSTRZĄSY KAMERY: WŁ." if save_manager.camera_shake_enabled else "WSTRZĄSY KAMERY: WYŁ."
+	if sens_slider != null:
+		sens_slider.set_value_no_signal(save_manager.drag_sensitivity)
+	if sens_label != null:
+		sens_label.text = "Czułość sterowania: %.2fx" % save_manager.drag_sensitivity
+	if btn_reset_save != null:
+		btn_reset_save.text = "KLIKNIJ PONOWNIE, ABY POTWIERDZIĆ!" if _reset_confirm_pending else "RESETUJ POSTĘP"
 
 
-# --- UI Button Callbacks ---
+# --- Main Menu & Run Callbacks ---
 
 func _on_btn_start_pressed() -> void:
 	_start_selected_level()
@@ -332,18 +370,92 @@ func _on_btn_upg_gold_pressed() -> void:
 			audio_manager.play("gold", -5.0, 0.05, 50)
 
 
-func _on_btn_toggle_mute_pressed() -> void:
-	if audio_manager != null:
-		audio_manager.is_muted = not audio_manager.is_muted
-		if save_manager != null:
-			save_manager.is_muted = audio_manager.is_muted
-			save_manager.save_data()
-	_refresh_mute_buttons()
-
-
 func _on_btn_back_to_menu_pressed() -> void:
 	_enter_menu()
 
 
 func _on_btn_end_primary_pressed() -> void:
 	_start_selected_level()
+
+
+# --- Settings & Credits Callbacks ---
+
+func _on_btn_open_settings_pressed() -> void:
+	_reset_confirm_pending = false
+	if settings_panel != null:
+		settings_panel.visible = true
+	if credits_panel != null:
+		credits_panel.visible = false
+	_refresh_settings_ui()
+
+
+func _on_btn_close_settings_pressed() -> void:
+	_reset_confirm_pending = false
+	if settings_panel != null:
+		settings_panel.visible = false
+
+
+func _on_btn_open_credits_pressed() -> void:
+	_reset_confirm_pending = false
+	if settings_panel != null:
+		settings_panel.visible = false
+	if credits_panel != null:
+		credits_panel.visible = true
+
+
+func _on_btn_close_credits_pressed() -> void:
+	if credits_panel != null:
+		credits_panel.visible = false
+	if settings_panel != null:
+		settings_panel.visible = true
+
+
+func _on_btn_toggle_mute_pressed() -> void:
+	if save_manager == null:
+		return
+	save_manager.is_muted = not save_manager.is_muted
+	save_manager.save_data()
+	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
+func _on_volume_slider_changed(value: float) -> void:
+	if save_manager == null:
+		return
+	save_manager.sfx_volume = clampf(value / 100.0, 0.0, 1.0)
+	save_manager.save_data()
+	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
+func _on_btn_toggle_shake_pressed() -> void:
+	if save_manager == null:
+		return
+	save_manager.camera_shake_enabled = not save_manager.camera_shake_enabled
+	save_manager.save_data()
+	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
+func _on_sens_slider_changed(value: float) -> void:
+	if save_manager == null:
+		return
+	save_manager.drag_sensitivity = clampf(value, 0.7, 2.2)
+	save_manager.save_data()
+	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
+func _on_btn_reset_save_pressed() -> void:
+	if save_manager == null:
+		return
+	if not _reset_confirm_pending:
+		_reset_confirm_pending = true
+		_refresh_settings_ui()
+		return
+
+	_reset_confirm_pending = false
+	save_manager.reset_progress()
+	if squad != null and squad.formation != null:
+		squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
+	_refresh_menu_ui()
