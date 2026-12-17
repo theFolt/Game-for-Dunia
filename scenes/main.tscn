@@ -865,10 +865,36 @@ step = 0.05
 value = 1.35
 
 [node name="BtnOpenCredits" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
-custom_minimum_size = Vector2(0, 68)
+custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
-theme_override_font_sizes/font_size = 28
+theme_override_font_sizes/font_size = 26
 text = "CREDITS / AUTORZY"
+
+[node name="SaveStatusLabel" type="Label" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.55, 0.94, 0.68, 1)
+theme_override_font_sizes/font_size = 21
+text = "Auto-zapis: aktywny ✓"
+horizontal_alignment = 1
+
+[node name="SaveRow" type="HBoxContainer" parent="UI/RootControl/SettingsPanel/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BtnExportSave" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox/SaveRow"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "KOPIUJ ZAPIS"
+
+[node name="BtnImportSave" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox/SaveRow"]
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "WCZYTAJ ZAPIS"
 
 [node name="BtnResetSave" type="Button" parent="UI/RootControl/SettingsPanel/Card/VBox"]
 unique_name_in_owner = true
@@ -1019,6 +1045,8 @@ text = "MENU / ULEPSZENIA"
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnSettingsFps" to="." method="_on_btn_toggle_fps_pressed"]
 [connection signal="value_changed" from="UI/RootControl/SettingsPanel/Card/VBox/SensSlider" to="." method="_on_sens_slider_changed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnOpenCredits" to="." method="_on_btn_open_credits_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/SaveRow/BtnExportSave" to="." method="_on_btn_export_save_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/SaveRow/BtnImportSave" to="." method="_on_btn_import_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
 [connection signal="pressed" from="UI/RootControl/CreditsPanel/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]

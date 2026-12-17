@@ -38,4 +38,6 @@ screen/support_normal=true
 screen/support_large=true
 screen/support_xlarge=true
 launcher_icons/main_192x192="res://assets/ui/app_icon_192.png"
+permissions/read_external_storage=true
+permissions/write_external_storage=true
 graphics/opengl_debug=false

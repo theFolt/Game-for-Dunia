@@ -1,11 +1,29 @@
 class_name SaveManager
 extends Node
-## Persistent JSON progression, missions, and settings storage (user://save_data.json).
+## Persistent JSON progression, missions, and settings storage with automatic
+## multi-location mirroring and version-safe schema migration.
+##
+## Saves automatically to:
+## 1. user://save_data.json (atomic write + user://save_data.bak.json backup)
+## 2. <System Documents>/GameForDunia/save_data.json (external persistent mirror
+##    so progress survives app updates and reinstalls where permitted by the OS)
+##
+## Also auto-flushes on Android background/pause/exit lifecycle notifications
+## and provides 1-tap Export/Import save codes as a bulletproof fallback.
 
 signal data_changed
 
+const SAVE_SCHEMA_VERSION: int = 2
 const SAVE_PATH: String = "user://save_data.json"
+const BACKUP_PATH: String = "user://save_data.bak.json"
+const TMP_PATH: String = "user://save_data.tmp"
+const EXTERNAL_FOLDER_NAME: String = "GameForDunia"
+const EXTERNAL_FILE_NAME: String = "save_data.json"
 const ENDLESS_UNLOCK_LEVEL: int = 6 # Unlocks after clearing Level 5
+
+# Metadata
+var updated_at: int = 0
+var last_save_location_status: String = "Zapis lokalny aktywny"
 
 # Progression
 var total_gold: int = 0
@@ -33,7 +51,14 @@ var drag_sensitivity: float = 1.35
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_data()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_WM_GO_BACK_REQUEST:
+			save_data()
 
 
 func is_endless_unlocked() -> bool:
@@ -58,7 +83,6 @@ func get_gold_multiplier() -> float:
 
 
 func get_upgrade_cost(upgrade_key: String) -> int:
-	# Much steeper, long-term upgrade economy.
 	var lvl := 0
 	var base := 100
 	var growth := 1.82
@@ -156,8 +180,17 @@ func reset_progress() -> void:
 	data_changed.emit()
 
 
-func save_data() -> void:
-	var payload := {
+func _get_external_save_path() -> String:
+	var docs_dir := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	if docs_dir.is_empty():
+		return ""
+	return docs_dir.path_join(EXTERNAL_FOLDER_NAME).path_join(EXTERNAL_FILE_NAME)
+
+
+func _build_payload() -> Dictionary:
+	return {
+		"save_version": SAVE_SCHEMA_VERSION,
+		"updated_at": updated_at,
 		"total_gold": total_gold,
 		"unlocked_level": unlocked_level,
 		"selected_level": selected_level,
@@ -177,37 +210,28 @@ func save_data() -> void:
 		"show_fps": show_fps,
 		"drag_sensitivity": drag_sensitivity,
 	}
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file != null:
-		file.store_string(JSON.stringify(payload, "\t"))
-		file.close()
 
 
-func load_data() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null:
-		return
-	var parsed = JSON.parse_string(file.get_as_text())
-	file.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-
-	var d: Dictionary = parsed
+func _apply_payload(d: Dictionary) -> void:
+	updated_at = int(d.get("updated_at", 0))
 	total_gold = maxi(0, int(d.get("total_gold", 0)))
 	unlocked_level = maxi(1, int(d.get("unlocked_level", 1)))
 	selected_level = clampi(int(d.get("selected_level", 1)), 1, unlocked_level)
 	best_endless_kills = maxi(0, int(d.get("best_endless_kills", 0)))
 	best_endless_distance = maxi(0, int(d.get("best_endless_distance", 0)))
 	missions_completed_total = maxi(0, int(d.get("missions_completed_total", 0)))
+
 	var saved_m = d.get("active_missions", [])
 	if typeof(saved_m) == TYPE_ARRAY:
 		active_missions = saved_m
+	else:
+		active_missions = []
+
 	upgrade_start_squad = maxi(0, int(d.get("upgrade_start_squad", 0)))
 	upgrade_damage = maxi(0, int(d.get("upgrade_damage", 0)))
 	upgrade_range = maxi(0, int(d.get("upgrade_range", 0)))
 	upgrade_gold_value = maxi(0, int(d.get("upgrade_gold_value", 0)))
+
 	is_muted = bool(d.get("is_muted", false))
 	sfx_volume = clampf(float(d.get("sfx_volume", 0.85)), 0.0, 1.0)
 	music_volume = clampf(float(d.get("music_volume", 0.55)), 0.0, 1.0)
@@ -215,4 +239,123 @@ func load_data() -> void:
 	haptics_enabled = bool(d.get("haptics_enabled", true))
 	show_fps = bool(d.get("show_fps", false))
 	drag_sensitivity = clampf(float(d.get("drag_sensitivity", 1.35)), 0.7, 2.2)
+
+
+func save_data() -> void:
+	updated_at = int(Time.get_unix_time_from_system())
+	var json_str := JSON.stringify(_build_payload(), "\t")
+
+	# 1. Atomic write to primary user://save_data.json + backup copy
+	var tmp := FileAccess.open(TMP_PATH, FileAccess.WRITE)
+	if tmp != null:
+		tmp.store_string(json_str)
+		tmp.flush()
+		tmp.close()
+
+		var user_dir := DirAccess.open("user://")
+		if user_dir != null:
+			if FileAccess.file_exists(SAVE_PATH):
+				user_dir.copy(SAVE_PATH, BACKUP_PATH)
+			user_dir.rename(TMP_PATH, SAVE_PATH)
+
+	# 2. Mirror to external Documents/GameForDunia/save_data.json (survives reinstalls)
+	var ext_ok := _write_external_mirror(json_str)
+	if ext_ok:
+		last_save_location_status = "Auto-zapis: lokalny + kopia w Dokumentach ✓"
+	else:
+		last_save_location_status = "Auto-zapis: lokalny (user://) ✓"
+
+
+func _write_external_mirror(json_str: String) -> bool:
+	var ext_path := _get_external_save_path()
+	if ext_path.is_empty():
+		return false
+
+	var folder := ext_path.get_base_dir()
+	var err := DirAccess.make_dir_recursive_absolute(folder)
+	if err != OK and not DirAccess.dir_exists_absolute(folder):
+		return false
+
+	var f := FileAccess.open(ext_path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(json_str)
+	f.flush()
+	f.close()
+	return true
+
+
+func _read_json_dict(path: String) -> Dictionary:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return {}
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) == TYPE_DICTIONARY:
+		return parsed
+	return {}
+
+
+func _score_save(d: Dictionary) -> int:
+	if d.is_empty():
+		return -1
+	var ts := int(d.get("updated_at", 0))
+	if ts > 0:
+		return ts
+	# Fallback score for legacy v1 saves without updated_at
+	return (
+		int(d.get("unlocked_level", 1)) * 10000
+		+ int(d.get("total_gold", 0))
+		+ int(d.get("upgrade_start_squad", 0)) * 500
+		+ int(d.get("upgrade_damage", 0)) * 500
+	)
+
+
+func load_data() -> void:
+	var candidates: Array[Dictionary] = [
+		_read_json_dict(SAVE_PATH),
+		_read_json_dict(BACKUP_PATH),
+		_read_json_dict(_get_external_save_path()),
+	]
+
+	var best: Dictionary = {}
+	var best_score := -1
+	for c in candidates:
+		var sc := _score_save(c)
+		if sc > best_score:
+			best_score = sc
+			best = c
+
+	if not best.is_empty():
+		_apply_payload(best)
+		# Immediately sync the freshest save across all locations (migrates v1 -> v2 too!)
+		save_data()
+		data_changed.emit()
+
+
+func export_save_code() -> String:
+	updated_at = int(Time.get_unix_time_from_system())
+	var raw := JSON.stringify(_build_payload())
+	return Marshalls.utf8_to_base64(raw)
+
+
+func import_save_code(code: String) -> bool:
+	var trimmed := code.strip_edges()
+	if trimmed.is_empty():
+		return false
+	var decoded := Marshalls.base64_to_utf8(trimmed)
+	if decoded.is_empty():
+		return false
+	var parsed = JSON.parse_string(decoded)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+	if not d.has("unlocked_level") or not d.has("total_gold"):
+		return false
+
+	_apply_payload(d)
+	save_data()
 	data_changed.emit()
+	return true

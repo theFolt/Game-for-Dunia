@@ -80,6 +80,7 @@ enum GameState {
 @onready var btn_settings_fps: Button = %BtnSettingsFps
 @onready var sens_label: Label = %SensLabel
 @onready var sens_slider: HSlider = %SensSlider
+@onready var save_status_label: Label = %SaveStatusLabel
 @onready var btn_reset_save: Button = %BtnResetSave
 
 @onready var credits_panel: Control = %CreditsPanel
@@ -542,6 +543,8 @@ func _refresh_settings_ui() -> void:
 		sens_slider.set_value_no_signal(save_manager.drag_sensitivity)
 	if sens_label != null:
 		sens_label.text = "Czułość sterowania: %.2fx" % save_manager.drag_sensitivity
+	if save_status_label != null:
+		save_status_label.text = save_manager.last_save_location_status
 	if btn_reset_save != null:
 		btn_reset_save.text = "KLIKNIJ PONOWNIE, ABY POTWIERDZIĆ!" if _reset_confirm_pending else "RESETUJ POSTĘP"
 
@@ -909,3 +912,36 @@ func _on_btn_reset_save_pressed() -> void:
 	if squad != null and squad.formation != null:
 		squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
 	_refresh_menu_ui()
+
+
+func _on_btn_export_save_pressed() -> void:
+	_click()
+	if save_manager == null:
+		return
+	var code := save_manager.export_save_code()
+	DisplayServer.clipboard_set(code)
+	if save_status_label != null:
+		save_status_label.text = "Skopiowano kod zapisu do schowka! ✓"
+
+
+func _on_btn_import_save_pressed() -> void:
+	_click()
+	if save_manager == null:
+		return
+	var clip := DisplayServer.clipboard_get()
+	if save_manager.import_save_code(clip):
+		_apply_saved_settings()
+		if mission_manager != null:
+			mission_manager.setup(save_manager)
+		if squad != null and squad.formation != null:
+			squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
+		_refresh_menu_ui()
+		if save_status_label != null:
+			save_status_label.text = "Wczytano zapis ze schowka! ✓"
+		if audio_manager != null:
+			audio_manager.play("gate_good", -5.0, 0.05, 50)
+	else:
+		if save_status_label != null:
+			save_status_label.text = "Brak poprawnego kodu zapisu w schowku."
+		if audio_manager != null:
+			audio_manager.play("gate_bad", -6.0, 0.05, 50)
