@@ -1,0 +1,43 @@
+; Template Android export preset for Game for Dunia (Godot 4.3+).
+; Copy this file to `export_presets.cfg` (which is gitignored) and adjust
+; keystore paths if building a signed release .apk / .aab.
+
+[preset.0]
+
+name="Android"
+platform="Android"
+runnable=true
+advanced_options=false
+dedicated_server=false
+custom_features=""
+export_filter="all_resources"
+include_filter=""
+exclude_filter="docs/*,export_presets.cfg.template"
+export_path="builds/game-for-dunia.apk"
+encryption_include_filters=""
+encryption_exclude_filters=""
+encrypt_pck=false
+encrypt_directory=false
+
+[preset.0.options]
+
+gradle_build/use_gradle_build=false
+gradle_build/export_format=0
+gradle_build/min_sdk="24"
+gradle_build/target_sdk="34"
+architectures/armeabi-v7a=false
+architectures/arm64-v8a=true
+architectures/x86=false
+architectures/x86_64=false
+version/code=1
+version/name="1.0.0"
+package/unique_name="com.thefolt.gamefordunia"
+package/name="Game for Dunia"
+package/signed=true
+screen/immersive_mode=true
+screen/support_small=true
+screen/support_normal=true
+screen/support_large=true
+screen/support_xlarge=true
+launcher_icons/main_192x192="res://icon.svg"
+graphics/opengl_debug=false

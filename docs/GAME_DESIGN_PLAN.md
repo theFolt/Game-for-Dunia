@@ -23,7 +23,7 @@ Akcja gry rozgrywa się na szerokiej, trzypasmowej autostradzie zawieszonej nad 
 - [x] **Etap 1:** Konfiguracja środowiska i repozytorium (`.gitignore`, struktura katalogów, projekt Godot 4 Portrait 9:16, instrukcja eksportu na Androida).
 - [x] **Etap 2:** Prototyp autostrady i sterowania (Infinite Treadmill 3-pasmowy, płynny ruch oddziału dotyk/mysz/klawiatura, formacja startowa 6 żołnierzy 2×3).
 - [x] **Etap 3:** Strzelanie, Object Pooling i horda zombie.
-- [ ] **Etap 4:** Mechanika 3 pasów — bramki, zasoby i gigant na cokole.
-- [ ] **Etap 5:** UI, progresja i system poziomów.
-- [ ] **Etap 6:** Oprawa wizualna, Game Feel i dźwięk.
-- [ ] **Etap 7:** Testy na Androidzie i optymalizacja.
+- [x] **Etap 4:** Mechanika 3 pasów — bramki, zasoby i gigant na cokole.
+- [x] **Etap 5:** UI, progresja i system poziomów.
+- [x] **Etap 6:** Oprawa wizualna, Game Feel i dźwięk.
+- [x] **Etap 7:** Testy na Androidzie i optymalizacja.

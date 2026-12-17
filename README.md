@@ -1,68 +1,33 @@
 # Game for Dunia
 
-Mobilna gra akcji 3D w widoku pionowym **Portrait 9:16** (Godot 4 + GDScript, cel: Android). Akcja toczy się na trzypasmowej autostradzie zawieszonej nad miastem:
+Mobilna gra akcji 2.5D/3D w widoku pionowym **Portrait 9:16** (Godot 4 + GDScript, cel: Android). Akcja toczy się na trzypasmowej autostradzie zawieszonej nad miastem:
 
-- **Lewy pas (Wsparcie):** cokoły z gigantami (aktywacja ogniem/złotem, ogień krzyżowy).
-- **Środkowy pas (Zasoby / Przeszkody):** bramki modyfikatorów, złoto, barykady.
-- **Prawy pas (Horda):** główne fale zombie.
+- **Lewy pas (Strefa wsparcia):** cokoły z **Gigantem z minigunem** — ostrzelaj cokół lub użyj złota, aby aktywować niszczycielski ogień krzyżowy przez środkowy i prawy pas.
+- **Środkowy pas (Strefa zasobów i przeszkód):** bramki modyfikatorów (`+X`, `x2`, `+20% ogień`, oraz czerwone bramki `-X`, które po ostrzelaniu zamieniają się na plus!), bryłki złota z magnetycznym zbieraniem i niszczalne barykady.
+- **Prawy pas (Główna strefa zagrożenia):** eskalujące fale 4 typów zombie (**Basic**, **Runner**, **Tank**, **Exploder**), rozlewające się na pas środkowy w wyższych falach.
 
-Pełny opis projektu i plan 7 etapów znajduje się w [`docs/GAME_DESIGN_PLAN.md`](docs/GAME_DESIGN_PLAN.md).
+Pełny opis projektu i plan 7 etapów: [`docs/GAME_DESIGN_PLAN.md`](docs/GAME_DESIGN_PLAN.md).
 
 ---
 
-## Status realizacji
+## Status realizacji — wszystkie 7 etapów ukończone
 
 - [x] **Etap 1:** Konfiguracja środowiska i repozytorium (Godot 4 Mobile Renderer, Portrait 9:16, `.gitignore`, struktura katalogów, przewodnik eksportu Android).
-- [x] **Etap 2:** Prototyp 3-pasmowej autostrady (Infinite Treadmill) i sterowania oddziałem (One-Thumb Control + formacja startowa 6 żołnierzy 2×3).
-- [x] **Etap 3:** Strzelanie, Object Pooling i horda zombie (4 typy zombie ze sprite'ami, auto-strzelanie, kolizje XZ, Game Over / Restart).
-- [ ] **Etap 4:** Mechanika 3 pasów — bramki, zasoby i gigant na cokole.
-- [ ] **Etap 5:** UI, progresja i system poziomów.
-- [ ] **Etap 6:** Oprawa wizualna, Game Feel i dźwięk.
-- [ ] **Etap 7:** Testy na Androidzie i optymalizacja.
+- [x] **Etap 2:** Prototyp 3-pasmowej autostrady (*Infinite Treadmill*) i sterowania oddziałem (*One-Thumb Control* + dynamiczna formacja startowa 2×3).
+- [x] **Etap 3:** Auto-strzelanie, zero-alokacyjny `ObjectPool` (pociski + 4 typy zombie), kolizje XZ i Game Over.
+- [x] **Etap 4:** Pełna mechanika 3 pasów — Gigant na cokole z ogniem krzyżowym, ostrzeliwane bramki modyfikatorów, bryłki złota i niszczalne barykady.
+- [x] **Etap 5:** Menu główne z wyborem etapów (8 poziomów + tryb **Endless**), zapis postępu (`user://save_data.json`), 3 stałe ulepszenia, HUD z paskiem postępu oraz ekrany Zwycięstwo / Porażka.
+- [x] **Etap 6:** Oprawa wizualna 2.5D ze sprite'ami wszystkich postaci i rekwizytów, latarnie autostradowe, pływający licznik oddziału, wstrząsy kamery (*camera shake*), hit-flash + knockback oraz 11 efektów dźwiękowych WAV z losowym pitchem.
+- [x] **Etap 7:** Optymalizacja pod Androida (Mobile renderer, ETC2/ASTC, 1024 shadow map, ekran ładowania 9:16, szablon [`export_presets.cfg.template`](export_presets.cfg.template)).
 
 ---
 
-## Jak uruchomić prototyp (Godot 4.3+)
+## Jak uruchomić i wyeksportować na Androida
 
-1. Zainstaluj **Godot 4.3+** (Standard / GDScript).
-2. Wybierz **Import** i wskaż plik `project.godot` w tym repozytorium.
-3. Uruchom główną scenę (`F5` / przycisk Play — `res://scenes/main.tscn`).
+1. Otwórz [`project.godot`](project.godot) w **Godot 4.3+** i naciśnij **Play (`F5`)**.
+2. Aby wyeksportować `.apk` / `.aab`, skopiuj `export_presets.cfg.template` do `export_presets.cfg` i postępuj zgodnie z [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md).
 
-### Sterowanie w prototypie (Etap 2)
-- **Android (dotyk):** przeciągaj palcem w lewo/prawo po ekranie (One-Thumb Control).
-- **PC (mysz):** przytrzymaj lewy przycisk myszy i przeciągaj w lewo/prawo.
-- **PC (klawiatura):** `A` / `D` lub strzałki `←` / `→`.
-- **Testowanie formacji:** przyciski `-1`, `+1`, `+5`, `Reset (6)` na dole ekranu lub klawisze `Q` / `E` (`↓` / `↑`).
-
-## Eksport na Androida (.apk)
-
-Szczegółowa instrukcja konfiguracji JDK 17, Android SDK i Export Templates w Godot 4 znajduje się w [`docs/ANDROID_SETUP.md`](docs/ANDROID_SETUP.md).
-
-## Struktura projektu
-
-```text
-├── project.godot
-├── icon.svg
-├── docs/
-│   ├── GAME_DESIGN_PLAN.md
-│   └── ANDROID_SETUP.md
-├── scenes/
-│   ├── main.tscn
-│   ├── environment/highway_segment.tscn
-│   └── player/
-│       ├── squad.tscn
-│       └── soldier.tscn
-├── scripts/
-│   ├── core/
-│   │   ├── highway_config.gd
-│   │   └── game_manager.gd
-│   ├── environment/
-│   │   ├── highway_segment.gd
-│   │   └── infinite_highway.gd
-│   ├── player/
-│   │   ├── soldier_unit.gd
-│   │   ├── squad_formation.gd
-│   │   └── squad_controller.gd
-│   └── enemies/
-└── prefabs/
-```
+### Sterowanie
+- **Android (dotyk):** przeciągaj kciukiem w lewo/prawo (*One-Thumb Control*).
+- **PC (mysz / klawiatura):** przeciąganie LPM albo `A` / `D` / strzałki `←` / `→`.
+- **Strzelanie:** automatyczne (celuj w hordę, czerwone bramki, barykady oraz cokół Giganta na lewym pasie!).
