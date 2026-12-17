@@ -211,11 +211,13 @@ surface_material_override/0 = SubResource("StandardMaterial3D_tank_top")
 
 [node name="NeckSkin" type="MeshInstance3D" parent="Visual/TorsoPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.02)
+cast_shadow = 0
 mesh = SubResource("CylinderMesh_neck")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
 [node name="WaistShorts" type="MeshInstance3D" parent="Visual/TorsoPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.01, 0)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_waist")
 surface_material_override/0 = SubResource("StandardMaterial3D_shorts")
 
@@ -224,31 +226,37 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0)
 
 [node name="Head" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0)
+cast_shadow = 0
 mesh = SubResource("SphereMesh_head")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
 [node name="Hair" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.175, 0.025)
+cast_shadow = 0
 mesh = SubResource("SphereMesh_hair")
 surface_material_override/0 = SubResource("StandardMaterial3D_hair")
 
 [node name="HairTuft" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
 transform = Transform3D(1, 0, 0, 0, 0.965926, -0.258819, 0, 0.258819, 0.965926, 0, 0.29, -0.03)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_tuft")
 surface_material_override/0 = SubResource("StandardMaterial3D_hair")
 
 [node name="Beard" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, -0.06)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_beard")
 surface_material_override/0 = SubResource("StandardMaterial3D_hair")
 
 [node name="Mustache" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.105, -0.14)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_mustache")
 surface_material_override/0 = SubResource("StandardMaterial3D_hair")
 
 [node name="Brows" type="MeshInstance3D" parent="Visual/TorsoPivot/HeadPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, -0.145)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_brows")
 surface_material_override/0 = SubResource("StandardMaterial3D_hair")
 
@@ -257,16 +265,19 @@ transform = Transform3D(1, 0, 0, 0, 0.939693, -0.34202, 0, 0.34202, 0.939693, -0
 
 [node name="LeftArm" type="MeshInstance3D" parent="Visual/TorsoPivot/LeftArmPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, -0.06)
+cast_shadow = 0
 mesh = SubResource("CapsuleMesh_arm")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
 [node name="LeftGlove" type="MeshInstance3D" parent="Visual/TorsoPivot/LeftArmPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, -0.09)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_glove")
 surface_material_override/0 = SubResource("StandardMaterial3D_glove")
 
 [node name="LeftFingers" type="MeshInstance3D" parent="Visual/TorsoPivot/LeftArmPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -0.1)
+cast_shadow = 0
 mesh = SubResource("SphereMesh_fingers")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
@@ -275,16 +286,19 @@ transform = Transform3D(1, 0, 0, 0, 0.913545, -0.406737, 0, 0.406737, 0.913545, 
 
 [node name="RightArm" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, -0.08)
+cast_shadow = 0
 mesh = SubResource("CapsuleMesh_arm")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
 [node name="RightGlove" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, -0.11)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_glove")
 surface_material_override/0 = SubResource("StandardMaterial3D_glove")
 
 [node name="RightFingers" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.3, -0.12)
+cast_shadow = 0
 mesh = SubResource("SphereMesh_fingers")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
@@ -293,36 +307,43 @@ transform = Transform3D(1, 0, 0, 0, 0.913545, 0.406737, 0, -0.406737, 0.913545, 
 
 [node name="Stock" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0.18)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_rifle_stock")
 surface_material_override/0 = SubResource("StandardMaterial3D_wood")
 
 [node name="Body" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.04)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_rifle_body")
 surface_material_override/0 = SubResource("StandardMaterial3D_gunmetal")
 
 [node name="CarryHandle" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.068, -0.02)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_rifle_handle")
 surface_material_override/0 = SubResource("StandardMaterial3D_gunmetal")
 
 [node name="Handguard" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, -0.26)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_rifle_handguard")
 surface_material_override/0 = SubResource("StandardMaterial3D_wood")
 
 [node name="Magazine" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
 transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, -0.1, -0.1)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_rifle_mag")
 surface_material_override/0 = SubResource("StandardMaterial3D_gunmetal")
 
 [node name="Barrel" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0.015, -0.42)
+cast_shadow = 0
 mesh = SubResource("CylinderMesh_rifle_barrel")
 surface_material_override/0 = SubResource("StandardMaterial3D_gunmetal")
 
 [node name="FrontSight" type="MeshInstance3D" parent="Visual/TorsoPivot/RightArmPivot/Rifle"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, -0.37)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_rifle_front_sight")
 surface_material_override/0 = SubResource("StandardMaterial3D_gunmetal")
 
@@ -338,21 +359,25 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 0.56, 0)
 
 [node name="LeftShortsLeg" type="MeshInstance3D" parent="Visual/LeftLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+cast_shadow = 0
 mesh = SubResource("CylinderMesh_shorts_leg")
 surface_material_override/0 = SubResource("StandardMaterial3D_shorts")
 
 [node name="LeftLeg" type="MeshInstance3D" parent="Visual/LeftLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
+cast_shadow = 0
 mesh = SubResource("CapsuleMesh_leg")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
 [node name="LeftSock" type="MeshInstance3D" parent="Visual/LeftLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.39, 0)
+cast_shadow = 0
 mesh = SubResource("CylinderMesh_sock")
 surface_material_override/0 = SubResource("StandardMaterial3D_sock")
 
 [node name="LeftBoot" type="MeshInstance3D" parent="Visual/LeftLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, -0.02)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_boot")
 surface_material_override/0 = SubResource("StandardMaterial3D_boot")
 
@@ -361,20 +386,24 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.56, 0)
 
 [node name="RightShortsLeg" type="MeshInstance3D" parent="Visual/RightLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+cast_shadow = 0
 mesh = SubResource("CylinderMesh_shorts_leg")
 surface_material_override/0 = SubResource("StandardMaterial3D_shorts")
 
 [node name="RightLeg" type="MeshInstance3D" parent="Visual/RightLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
+cast_shadow = 0
 mesh = SubResource("CapsuleMesh_leg")
 surface_material_override/0 = SubResource("StandardMaterial3D_skin")
 
 [node name="RightSock" type="MeshInstance3D" parent="Visual/RightLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.39, 0)
+cast_shadow = 0
 mesh = SubResource("CylinderMesh_sock")
 surface_material_override/0 = SubResource("StandardMaterial3D_sock")
 
 [node name="RightBoot" type="MeshInstance3D" parent="Visual/RightLegPivot"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.48, -0.02)
+cast_shadow = 0
 mesh = SubResource("BoxMesh_boot")
 surface_material_override/0 = SubResource("StandardMaterial3D_boot")

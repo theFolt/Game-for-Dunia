@@ -21,16 +21,32 @@ var _bob_phase: float = 0.0
 @onready var _box: MeshInstance3D = $CrateMesh
 @onready var _label: Label3D = $Label
 
-var _mat: StandardMaterial3D
+static var _mat_triple: StandardMaterial3D
+static var _mat_piercing: StandardMaterial3D
+static var _mat_shield: StandardMaterial3D
 
 
 func _ready() -> void:
 	_bob_phase = randf() * TAU
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ensure_shared_materials()
 	if _box != null:
-		_box.material_override = _mat
+		_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_refresh_visuals()
+
+
+static func _ensure_shared_materials() -> void:
+	if _mat_triple != null:
+		return
+	_mat_triple = _make_crate_mat(Color(1.0, 0.56, 0.14, 1.0))
+	_mat_piercing = _make_crate_mat(Color(0.22, 0.88, 1.0, 1.0))
+	_mat_shield = _make_crate_mat(Color(0.32, 0.96, 0.56, 1.0))
+
+
+static func _make_crate_mat(col: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	return mat
 
 
 func setup(type: PowerUpType, highway_speed: float) -> void:
@@ -64,20 +80,25 @@ func _process(delta: float) -> void:
 
 
 func _refresh_visuals() -> void:
+	_ensure_shared_materials()
 	var col: Color
 	var txt: String
+	var target_mat: StandardMaterial3D = _mat_triple
 	match powerup_type:
 		PowerUpType.TRIPLE_SHOT:
 			col = Color(1.0, 0.56, 0.14, 1.0)
 			txt = "3x STRZAŁ"
+			target_mat = _mat_triple
 		PowerUpType.PIERCING:
 			col = Color(0.22, 0.88, 1.0, 1.0)
 			txt = "PRZEBICIE"
+			target_mat = _mat_piercing
 		PowerUpType.SHIELD:
 			col = Color(0.32, 0.96, 0.56, 1.0)
 			txt = "TARCZA"
-	if _mat != null:
-		_mat.albedo_color = col
+			target_mat = _mat_shield
+	if _box != null:
+		_box.material_override = target_mat
 	if _label != null:
 		_label.text = txt
 		_label.modulate = col

@@ -13,5 +13,6 @@ size = Vector3(0.11, 0.11, 0.72)
 script = ExtResource("1_bullet")
 
 [node name="Tracer" type="MeshInstance3D" parent="."]
+cast_shadow = 0
 mesh = SubResource("BoxMesh_tracer")
 surface_material_override/0 = SubResource("StandardMaterial3D_tracer")

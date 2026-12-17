@@ -34,6 +34,7 @@ static var _mat_roof_dark: StandardMaterial3D
 static var _mat_beacon_red: StandardMaterial3D
 static var _mat_beacon_cyan: StandardMaterial3D
 static var _building_mats: Array[StandardMaterial3D] = []
+static var _unit_box: BoxMesh
 
 
 func _ready() -> void:
@@ -82,9 +83,8 @@ static func _ensure_shared_materials() -> void:
 		var mat := StandardMaterial3D.new()
 		mat.roughness = 0.72
 		mat.metallic = 0.18
-		mat.uv1_triplanar = true
-		mat.uv1_world_triplanar = false
-		mat.uv1_scale = Vector3(0.08, 0.045, 0.08)
+		mat.uv1_triplanar = false
+		mat.uv1_scale = Vector3(2.0, 4.0, 1.0)
 		var tex := load(p) as Texture2D
 		if tex != null:
 			mat.albedo_texture = tex
@@ -174,6 +174,7 @@ func _rebuild_geometry() -> void:
 			pole.shaded = false
 			pole.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 			pole.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pole.position = Vector3(side * (rail_x + 0.55), 0.0, 0.0)
 			_geometry_root.add_child(pole)
 
@@ -228,9 +229,11 @@ func _build_city_skyline() -> void:
 func _add_unit_box(parent: Node3D, node_name: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
-	var box := BoxMesh.new()
-	box.size = Vector3.ONE
-	mi.mesh = box
+	if _unit_box == null:
+		_unit_box = BoxMesh.new()
+		_unit_box.size = Vector3.ONE
+	mi.mesh = _unit_box
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -244,6 +247,7 @@ func _build_road_decals() -> void:
 		grate.pixel_size = 0.009
 		grate.axis = Vector3.AXIS_Y
 		grate.shaded = false
+		grate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		grate.modulate = Color(0.85, 0.88, 0.92, 0.72)
 		grate.position = Vector3(HighwayConfig.RIGHT_LANE_X * 0.8, 0.03, 0.0)
 		_geometry_root.add_child(grate)
@@ -256,6 +260,7 @@ func _build_road_decals() -> void:
 		arrow.pixel_size = 0.011
 		arrow.axis = Vector3.AXIS_Y
 		arrow.shaded = false
+		arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		arrow.modulate = Color(0.75, 0.74, 0.68, 0.24)
 		arrow.position = Vector3(HighwayConfig.CENTER_LANE_X, 0.03, -4.0)
 		_geometry_root.add_child(arrow)
@@ -271,6 +276,7 @@ func _build_road_decals() -> void:
 			deb.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 			deb.shaded = false
 			deb.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+			deb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			deb.modulate = Color(0.82, 0.80, 0.76, 0.92)
 			deb.position = Vector3(side * (HighwayConfig.GUARDRAIL_HALF_X - 0.65), 0.02, 0.0)
 			_geometry_root.add_child(deb)
@@ -366,6 +372,7 @@ func _add_box(node_name: String, size: Vector3, pos: Vector3, mat: Material) -> 
 	box.size = size
 	mesh_instance.mesh = box
 	mesh_instance.material_override = mat
+	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh_instance.position = pos
 	_geometry_root.add_child(mesh_instance)
 	return mesh_instance

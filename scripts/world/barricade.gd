@@ -28,6 +28,8 @@ static var _tex_debris: Texture2D
 
 func _ready() -> void:
 	_ensure_textures()
+	if _sprite != null:
+		_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_refresh_visuals()
 
 

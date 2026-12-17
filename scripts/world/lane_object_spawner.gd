@@ -185,8 +185,14 @@ func _on_barricade_destroyed(barricade: Barricade, by_bullets: bool) -> void:
 
 
 func _prune_freed() -> void:
-	gates = gates.filter(func(n: ModifierGate) -> bool: return is_instance_valid(n))
-	golds = golds.filter(func(n: GoldPickup) -> bool: return is_instance_valid(n))
-	barricades = barricades.filter(func(n: Barricade) -> bool: return is_instance_valid(n))
-	giants = giants.filter(func(n: GiantPedestal) -> bool: return is_instance_valid(n))
-	powerups = powerups.filter(func(n: PowerUpCrate) -> bool: return is_instance_valid(n))
+	_prune_array(gates)
+	_prune_array(golds)
+	_prune_array(barricades)
+	_prune_array(giants)
+	_prune_array(powerups)
+
+
+func _prune_array(arr: Array) -> void:
+	for i in range(arr.size() - 1, -1, -1):
+		if not is_instance_valid(arr[i]):
+			arr.remove_at(i)

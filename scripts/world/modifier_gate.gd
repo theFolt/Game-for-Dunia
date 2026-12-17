@@ -24,17 +24,39 @@ var _pulse_timer: float = 0.0
 @onready var _panel_mesh: MeshInstance3D = $Panel
 @onready var _label: Label3D = $Label
 
-var _panel_mat: StandardMaterial3D
+static var _mat_blue: StandardMaterial3D
+static var _mat_red: StandardMaterial3D
+static var _mat_green: StandardMaterial3D
+static var _mat_gold: StandardMaterial3D
 
 
 func _ready() -> void:
-	_panel_mat = StandardMaterial3D.new()
-	_panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_panel_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ensure_shared_materials()
 	if _panel_mesh != null:
-		_panel_mesh.material_override = _panel_mat
+		_panel_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for pillar_name in ["LeftPillar", "RightPillar"]:
+		var pillar := get_node_or_null(pillar_name) as GeometryInstance3D
+		if pillar != null:
+			pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_refresh_visuals()
+
+
+static func _ensure_shared_materials() -> void:
+	if _mat_blue != null:
+		return
+	_mat_blue = _make_panel_mat(Color(0.18, 0.66, 1.0, 0.48))
+	_mat_red = _make_panel_mat(Color(0.95, 0.22, 0.26, 0.54))
+	_mat_green = _make_panel_mat(Color(0.22, 0.92, 0.62, 0.50))
+	_mat_gold = _make_panel_mat(Color(1.0, 0.74, 0.16, 0.52))
+
+
+static func _make_panel_mat(col: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = col
+	return mat
 
 
 func setup(type: GateType, start_value: int, highway_speed: float, can_shoot: bool = true) -> void:
@@ -82,22 +104,23 @@ func _process(delta: float) -> void:
 func _refresh_visuals() -> void:
 	if _label == null:
 		return
+	_ensure_shared_materials()
 
-	var col: Color
+	var target_mat: StandardMaterial3D = _mat_blue
 	match gate_type:
 		GateType.ADD_SOLDIERS:
 			if value >= 0:
 				_label.text = "+%d" % value
-				col = Color(0.18, 0.66, 1.0, 0.48)
+				target_mat = _mat_blue
 			else:
 				_label.text = "%d" % value
-				col = Color(0.95, 0.22, 0.26, 0.54)
+				target_mat = _mat_red
 		GateType.MULTIPLY_SOLDIERS:
 			_label.text = "x%d" % value
-			col = Color(0.22, 0.92, 0.62, 0.50)
+			target_mat = _mat_green
 		GateType.FIRE_RATE_BOOST:
 			_label.text = "+%d%%\nOGIEŃ" % value
-			col = Color(1.0, 0.74, 0.16, 0.52)
+			target_mat = _mat_gold
 
-	if _panel_mat != null:
-		_panel_mat.albedo_color = col
+	if _panel_mesh != null:
+		_panel_mesh.material_override = target_mat

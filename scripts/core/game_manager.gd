@@ -79,10 +79,15 @@ enum GameState {
 @onready var btn_settings_shake: Button = %BtnSettingsShake
 @onready var btn_settings_haptics: Button = %BtnSettingsHaptics
 @onready var btn_settings_fps: Button = %BtnSettingsFps
+@onready var btn_settings_graphics: Button = %BtnSettingsGraphics
+@onready var btn_settings_fps_limit: Button = %BtnSettingsFpsLimit
 @onready var sens_label: Label = %SensLabel
 @onready var sens_slider: HSlider = %SensSlider
 @onready var save_status_label: Label = %SaveStatusLabel
 @onready var btn_reset_save: Button = %BtnResetSave
+
+@onready var world_environment: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
+@onready var directional_light: DirectionalLight3D = get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 
 @onready var credits_panel: Control = %CreditsPanel
 
@@ -161,6 +166,47 @@ func _apply_saved_settings() -> void:
 		camera.shake_enabled = save_manager.camera_shake_enabled
 	if squad != null:
 		squad.drag_sensitivity = save_manager.drag_sensitivity
+
+	Engine.max_fps = save_manager.fps_limit
+	if OS.has_feature("mobile") or DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_vsync_mode(
+			DisplayServer.VSYNC_DISABLED if save_manager.fps_limit > 0 else DisplayServer.VSYNC_ENABLED
+		)
+
+	var vp := get_viewport()
+	var env := world_environment.environment if world_environment != null else null
+	match save_manager.graphics_quality:
+		0: # Low
+			if vp != null:
+				vp.scaling_3d_scale = 0.65
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+			if directional_light != null:
+				directional_light.shadow_enabled = false
+			if env != null:
+				env.fog_enabled = false
+				env.glow_enabled = false
+		1: # Medium
+			if vp != null:
+				vp.scaling_3d_scale = 0.85
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+			if directional_light != null:
+				directional_light.shadow_enabled = true
+				directional_light.directional_shadow_max_distance = 55.0
+				directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+			if env != null:
+				env.fog_enabled = true
+				env.glow_enabled = false
+		2: # High
+			if vp != null:
+				vp.scaling_3d_scale = 1.0
+				vp.msaa_3d = Viewport.MSAA_2X
+			if directional_light != null:
+				directional_light.shadow_enabled = true
+				directional_light.directional_shadow_max_distance = 90.0
+				directional_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			if env != null:
+				env.fog_enabled = true
+				env.glow_enabled = true
 
 
 func _process(delta: float) -> void:
@@ -590,6 +636,16 @@ func _refresh_settings_ui() -> void:
 		btn_settings_haptics.text = "WIBRACJE (ANDROID): WŁ." if save_manager.haptics_enabled else "WIBRACJE (ANDROID): WYŁ."
 	if btn_settings_fps != null:
 		btn_settings_fps.text = "POKAŻ FPS: WŁ." if save_manager.show_fps else "POKAŻ FPS: WYŁ."
+	if btn_settings_graphics != null:
+		match save_manager.graphics_quality:
+			0:
+				btn_settings_graphics.text = "GRAFIKA: NISKA"
+			2:
+				btn_settings_graphics.text = "GRAFIKA: WYSOKA"
+			_:
+				btn_settings_graphics.text = "GRAFIKA: ŚREDNIA"
+	if btn_settings_fps_limit != null:
+		btn_settings_fps_limit.text = "LIMIT FPS: BEZ LIMITU" if save_manager.fps_limit <= 0 else "LIMIT FPS: %d" % save_manager.fps_limit
 	if sens_slider != null:
 		sens_slider.set_value_no_signal(save_manager.drag_sensitivity)
 	if sens_label != null:
@@ -935,6 +991,28 @@ func _on_btn_toggle_fps_pressed() -> void:
 		return
 	save_manager.show_fps = not save_manager.show_fps
 	save_manager.save_data()
+	_refresh_settings_ui()
+
+
+func _on_btn_settings_graphics_pressed() -> void:
+	_click()
+	if save_manager == null:
+		return
+	save_manager.graphics_quality = (save_manager.graphics_quality + 1) % 3
+	save_manager.save_data()
+	_apply_saved_settings()
+	_refresh_settings_ui()
+
+
+func _on_btn_settings_fps_limit_pressed() -> void:
+	_click()
+	if save_manager == null:
+		return
+	const FPS_CYCLE := [30, 45, 60, 0]
+	var idx := FPS_CYCLE.find(save_manager.fps_limit)
+	save_manager.fps_limit = FPS_CYCLE[(idx + 1) % FPS_CYCLE.size()]
+	save_manager.save_data()
+	_apply_saved_settings()
 	_refresh_settings_ui()
 
 

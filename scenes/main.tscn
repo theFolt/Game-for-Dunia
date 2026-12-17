@@ -946,6 +946,20 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 25
 text = "POKAŻ FPS: WYŁ."
 
+[node name="BtnSettingsGraphics" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+theme_override_font_sizes/font_size = 25
+text = "GRAFIKA: ŚREDNIA"
+
+[node name="BtnSettingsFpsLimit" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+theme_override_font_sizes/font_size = 25
+text = "LIMIT FPS: 60"
+
 [node name="SensLabel" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -1176,6 +1190,8 @@ text = "MENU GŁÓWNE"
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsShake" to="." method="_on_btn_toggle_shake_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsHaptics" to="." method="_on_btn_toggle_haptics_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsFps" to="." method="_on_btn_toggle_fps_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsGraphics" to="." method="_on_btn_settings_graphics_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsFpsLimit" to="." method="_on_btn_settings_fps_limit_pressed"]
 [connection signal="value_changed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SensSlider" to="." method="_on_sens_slider_changed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnOpenCredits" to="." method="_on_btn_open_credits_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SaveRow/BtnExportSave" to="." method="_on_btn_export_save_pressed"]

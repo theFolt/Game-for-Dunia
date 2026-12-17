@@ -15,6 +15,11 @@ var _bob_phase: float = 0.0
 
 func _ready() -> void:
 	_bob_phase = randf() * TAU
+	if _sprite != null:
+		_sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var glow := get_node_or_null("Glow") as GeometryInstance3D
+	if glow != null:
+		glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func setup(amount: int, highway_speed: float) -> void:

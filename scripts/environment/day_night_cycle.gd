@@ -67,6 +67,10 @@ const KEYFRAMES: Array[Dictionary] = [
 ]
 
 
+const UPDATE_INTERVAL: float = 0.1
+var _accum: float = 0.0
+
+
 func _ready() -> void:
 	time_of_day = fposmod(start_time_of_day, 1.0)
 	_apply_cycle(time_of_day)
@@ -76,7 +80,10 @@ func _process(delta: float) -> void:
 	if cycle_duration_seconds <= 0.0:
 		return
 	time_of_day = fposmod(time_of_day + delta / cycle_duration_seconds, 1.0)
-	_apply_cycle(time_of_day)
+	_accum += delta
+	if _accum >= UPDATE_INTERVAL:
+		_accum = fmod(_accum, UPDATE_INTERVAL)
+		_apply_cycle(time_of_day)
 
 
 func _apply_cycle(t: float) -> void:

@@ -41,6 +41,8 @@ var _death_timer: float = 0.0
 var _death_duration: float = DEATH_LINGER_DURATION
 var _shockwave_timer: float = 0.0
 var _anim_phase: float = 0.0
+var _anim_frame_offset: int = 0
+var _accum_anim_delta: float = 0.0
 var _base_scale: float = 1.35
 var _death_fall_dir: float = 1.0
 
@@ -166,6 +168,8 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 	_death_timer = 0.0
 	_shockwave_timer = 0.0
 	_anim_phase = randf() * TAU
+	_anim_frame_offset = randi() % 3
+	_accum_anim_delta = 0.0
 	_death_fall_dir = -1.0 if randf() < 0.5 else 1.0
 
 	var shadow_scale := 1.25
@@ -274,7 +278,16 @@ func _process(delta: float) -> void:
 			if _hit_flash_timer <= 0.0:
 				_set_hit_flash(false)
 
-		_animate_alive(delta)
+		if position.z < -55.0:
+			_accum_anim_delta = 0.0
+		elif position.z < -35.0:
+			_accum_anim_delta += delta
+			if (Engine.get_process_frames() + _anim_frame_offset) % 3 == 0:
+				_animate_alive(_accum_anim_delta)
+				_accum_anim_delta = 0.0
+		else:
+			_animate_alive(delta + _accum_anim_delta)
+			_accum_anim_delta = 0.0
 
 		if position.z >= DESPAWN_Z:
 			deactivate()

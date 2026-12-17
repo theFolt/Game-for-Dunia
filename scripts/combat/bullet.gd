@@ -91,7 +91,8 @@ func deactivate() -> void:
 	if not is_active:
 		return
 	is_active = false
-	hit_targets.clear()
+	if not hit_targets.is_empty():
+		hit_targets.clear()
 	if _pool != null:
 		_pool.release(self)
 

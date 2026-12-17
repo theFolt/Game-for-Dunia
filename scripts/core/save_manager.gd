@@ -48,6 +48,8 @@ var camera_shake_enabled: bool = true
 var haptics_enabled: bool = true
 var show_fps: bool = false
 var drag_sensitivity: float = 1.35
+var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
+var fps_limit: int = 60 # Allowed: 30, 45, 60, 0 (Unlimited)
 
 
 func _ready() -> void:
@@ -209,6 +211,8 @@ func _build_payload() -> Dictionary:
 		"haptics_enabled": haptics_enabled,
 		"show_fps": show_fps,
 		"drag_sensitivity": drag_sensitivity,
+		"graphics_quality": graphics_quality,
+		"fps_limit": fps_limit,
 	}
 
 
@@ -239,6 +243,9 @@ func _apply_payload(d: Dictionary) -> void:
 	haptics_enabled = bool(d.get("haptics_enabled", true))
 	show_fps = bool(d.get("show_fps", false))
 	drag_sensitivity = clampf(float(d.get("drag_sensitivity", 1.35)), 0.7, 2.2)
+	graphics_quality = clampi(int(d.get("graphics_quality", 1)), 0, 2)
+	var raw_fps := int(d.get("fps_limit", 60))
+	fps_limit = raw_fps if raw_fps in [0, 30, 45, 60] else 60
 
 
 func save_data() -> void:

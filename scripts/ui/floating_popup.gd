@@ -3,27 +3,69 @@ extends Label3D
 ## Rising 3D floating combat/reward popup (+3, x2!, +4 zł, BOOM!, GIGANT!)
 ## plus static helper for spawning a brief soldier death corpse on loss.
 
+const MAX_ACTIVE_POPUPS: int = 18
+
 var _lifetime: float = 0.85
 var _elapsed: float = 0.0
 var _rise_speed: float = 2.6
 var _base_color: Color = Color.WHITE
 
 static var _soldier_death_tex: Texture2D
+static var _active_popups: Array[FloatingPopup] = []
+static var _pool: Array[FloatingPopup] = []
 
 
 static func spawn(parent: Node, world_pos: Vector3, popup_text: String, color: Color = Color.WHITE, size_px: int = 86) -> void:
 	if parent == null:
 		return
-	var p := FloatingPopup.new()
+
+	# Prune any popups freed externally (e.g., on scene reload)
+	var i := _active_popups.size() - 1
+	while i >= 0:
+		if not is_instance_valid(_active_popups[i]):
+			_active_popups.remove_at(i)
+		i -= 1
+
+	var p: FloatingPopup = null
+	if _active_popups.size() >= MAX_ACTIVE_POPUPS:
+		p = _active_popups.pop_front()
+	else:
+		while not _pool.is_empty():
+			var candidate := _pool.pop_back() as FloatingPopup
+			if is_instance_valid(candidate):
+				p = candidate
+				break
+		if p == null:
+			p = FloatingPopup.new()
+			p.outline_size = 16
+			p.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			p.no_depth_test = true
+
 	p.text = popup_text
 	p.font_size = size_px
-	p.outline_size = 16
-	p.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	p.no_depth_test = true
 	p._base_color = color
+	p._elapsed = 0.0
 	p.modulate = color
 	p.position = world_pos + Vector3(randf_range(-0.35, 0.35), 2.1, 0.0)
-	parent.add_child(p)
+	p.visible = true
+	p.set_process(true)
+
+	if p.get_parent() != parent:
+		if p.get_parent() != null:
+			p.get_parent().remove_child(p)
+		parent.add_child(p)
+
+	_active_popups.append(p)
+
+
+func _release() -> void:
+	visible = false
+	set_process(false)
+	_active_popups.erase(self)
+	if _pool.size() < MAX_ACTIVE_POPUPS:
+		_pool.append(self)
+	else:
+		queue_free()
 
 
 func _process(delta: float) -> void:
@@ -32,7 +74,7 @@ func _process(delta: float) -> void:
 	var alpha := clampf(1.0 - (_elapsed / _lifetime), 0.0, 1.0)
 	modulate = Color(_base_color.r, _base_color.g, _base_color.b, alpha)
 	if _elapsed >= _lifetime:
-		queue_free()
+		_release()
 
 
 static func spawn_soldier_corpse(parent: Node, world_pos: Vector3, highway_speed: float) -> void:

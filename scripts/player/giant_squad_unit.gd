@@ -155,6 +155,7 @@ func _build_rig() -> void:
 	shadow.mesh = shadow_mesh
 	shadow.material_override = _mat_shadow
 	shadow.position = Vector3(0.0, 0.015, 0.0)
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(shadow)
 
 	_rig = Node3D.new()
@@ -178,8 +179,9 @@ func _build_rig() -> void:
 	_add_box(_torso, Vector3(0.14, 0.12, 0.08), Vector3(-0.22, 0.06, -0.22), _mat_leather_dark)
 	_add_box(_torso, Vector3(0.14, 0.12, 0.08), Vector3(0.22, 0.06, -0.22), _mat_leather_dark)
 
-	# Blue sleeveless vest
-	_add_box(_torso, Vector3(0.70, 0.52, 0.44), Vector3(0.0, 0.36, 0.0), _mat_vest_blue)
+	# Blue sleeveless vest (main shadow caster for the giant)
+	var vest_mi := _add_box(_torso, Vector3(0.70, 0.52, 0.44), Vector3(0.0, 0.36, 0.0), _mat_vest_blue)
+	vest_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# Tanned muscular chest V-neck & thick neck/traps
 	_add_box(_torso, Vector3(0.26, 0.16, 0.06), Vector3(0.0, 0.54, -0.205), _mat_skin)
 	_add_box(_torso, Vector3(0.30, 0.14, 0.26), Vector3(0.0, 0.65, 0.0), _mat_skin)
@@ -216,6 +218,7 @@ func _build_rig() -> void:
 	var beret_mi := MeshInstance3D.new()
 	beret_mi.mesh = beret_mesh
 	beret_mi.material_override = _mat_beret_blue
+	beret_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beret.add_child(beret_mi)
 	var beret_band := _add_cylinder(beret, 0.185, 0.03, Vector3(0.0, -0.055, 0.0), _mat_leather_dark)
 	beret_band.scale = Vector3(1.0, 1.0, 1.0)
@@ -251,6 +254,7 @@ func _build_rig() -> void:
 	_muzzle_flash.material_override = _muzzle_mat
 	_muzzle_flash.position = Vector3(0.0, 0.0, -0.82)
 	_muzzle_flash.scale = Vector3(0.95, 0.95, 1.65)
+	_muzzle_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_muzzle_flash.visible = false
 	_weapon_pivot.add_child(_muzzle_flash)
 
@@ -272,6 +276,7 @@ func _build_rig() -> void:
 	_shield_bubble.mesh = shield_mesh
 	_shield_bubble.material_override = _shield_mat
 	_shield_bubble.position = Vector3(0.0, 0.95, 0.0)
+	_shield_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shield_bubble.visible = false
 	add_child(_shield_bubble)
 
@@ -382,6 +387,7 @@ func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> Mes
 	mi.mesh = bm
 	mi.material_override = mat
 	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 
@@ -396,6 +402,7 @@ func _add_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, m
 	mi.mesh = cm
 	mi.material_override = mat
 	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
 

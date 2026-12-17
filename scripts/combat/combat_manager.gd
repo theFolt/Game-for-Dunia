@@ -62,6 +62,11 @@ var _fire_timer: float = 0.0
 var _spawn_timer: float = 0.6
 var _wave_timer: float = 0.0
 
+const Z_BUCKET_MIN: float = -96.0
+const Z_BUCKET_SIZE: float = 12.0
+const Z_BUCKET_COUNT: int = 10
+var _z_buckets: Array[Array] = []
+
 
 func setup(
 	squad: SquadController,
@@ -481,6 +486,21 @@ func _resolve_bullet_collisions() -> void:
 		return
 
 	var zombies := zombie_pool.get_active_nodes() if zombie_pool != null else []
+	var has_living_zombies := false
+	if not zombies.is_empty():
+		if _z_buckets.is_empty():
+			for _i in range(Z_BUCKET_COUNT):
+				_z_buckets.append([])
+		else:
+			for b in _z_buckets:
+				b.clear()
+
+		for zi in range(zombies.size()):
+			var z_node := zombies[zi] as ZombieUnit
+			if z_node != null and z_node.is_alive:
+				var b_idx := clampi(int((z_node.position.z - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+				_z_buckets[b_idx].append(z_node)
+				has_living_zombies = true
 
 	var bi := bullets.size() - 1
 	while bi >= 0:
@@ -494,35 +514,55 @@ func _resolve_bullet_collisions() -> void:
 		var br := bullet.hit_radius
 		var hit_and_stopped := false
 
-		# 1. Bullets vs Living Zombies
-		for zi in range(zombies.size()):
-			var zombie := zombies[zi] as ZombieUnit
-			if zombie == null or not zombie.is_alive:
-				continue
-			var zid := zombie.get_instance_id()
-			if bullet.hit_targets.has(zid):
-				continue
+		# 1. Bullets vs Living Zombies (Z-bucketed broadphase + non-piercing fast path)
+		if has_living_zombies:
+			var check_pierce_history := not bullet.hit_targets.is_empty()
+			var b_min := clampi(int((bz - 2.5 - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+			var b_max := clampi(int((bz + 2.5 - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
 
-			var dz := bz - zombie.position.z
-			if absf(dz) > (1.8 + zombie.hit_radius):
-				continue
-			var dx := bx - zombie.position.x
-			var cr := br + zombie.hit_radius
-			if (dx * dx + dz * dz) <= (cr * cr):
-				bullet.hit_targets.append(zid)
-				var killed := zombie.apply_damage(bullet.damage)
-				if bullet.is_explosive:
-					_trigger_aoe_explosion(zombie.position, 3.6, bullet.damage * 0.85, 0)
-				if killed:
-					_handle_zombie_killed(zombie, 0)
-				elif _audio != null:
-					_audio.play("zombie_hit", -14.0, 0.12, 60)
+			for b_idx in range(b_min, b_max + 1):
+				var bucket: Array = _z_buckets[b_idx]
+				for zi in range(bucket.size()):
+					var zombie := bucket[zi] as ZombieUnit
+					if not zombie.is_alive:
+						continue
 
-				if bullet.pierce_remaining > 0:
-					bullet.pierce_remaining -= 1
-				else:
-					bullet.deactivate()
-					hit_and_stopped = true
+					var dz := bz - zombie.position.z
+					var cr := br + zombie.hit_radius
+					if absf(dz) > cr:
+						continue
+					var dx := bx - zombie.position.x
+					if absf(dx) > cr:
+						continue
+
+					var zid := 0
+					if check_pierce_history:
+						zid = zombie.get_instance_id()
+						if bullet.hit_targets.has(zid):
+							continue
+
+					if (dx * dx + dz * dz) <= (cr * cr):
+						if bullet.pierce_remaining > 0:
+							if zid == 0:
+								zid = zombie.get_instance_id()
+							bullet.hit_targets.append(zid)
+							check_pierce_history = true
+
+						var killed := zombie.apply_damage(bullet.damage)
+						if bullet.is_explosive:
+							_trigger_aoe_explosion(zombie.position, 3.6, bullet.damage * 0.85, 0)
+						if killed:
+							_handle_zombie_killed(zombie, 0)
+						elif _audio != null:
+							_audio.play("zombie_hit", -14.0, 0.12, 60)
+
+						if bullet.pierce_remaining > 0:
+							bullet.pierce_remaining -= 1
+						else:
+							bullet.deactivate()
+							hit_and_stopped = true
+							break
+				if hit_and_stopped:
 					break
 
 		if hit_and_stopped or _spawner == null:

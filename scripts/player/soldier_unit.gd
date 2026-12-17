@@ -155,9 +155,11 @@ func _update_procedural_animation(delta: float) -> void:
 		return
 
 	# Ensure upright visual root when alive
-	_visual_root.rotation.x = lerpf(_visual_root.rotation.x, 0.0, minf(1.0, delta * 14.0))
-	_visual_root.rotation.z = lerpf(_visual_root.rotation.z, 0.0, minf(1.0, delta * 14.0))
-	if _shadow != null:
+	if not is_zero_approx(_visual_root.rotation.x) or not is_zero_approx(_visual_root.rotation.z):
+		var rot_w := minf(1.0, delta * 14.0)
+		_visual_root.rotation.x = lerpf(_visual_root.rotation.x, 0.0, rot_w)
+		_visual_root.rotation.z = lerpf(_visual_root.rotation.z, 0.0, rot_w)
+	if _shadow != null and not is_equal_approx(_shadow.scale.x, 1.0):
 		_shadow.scale = Vector3.ONE
 
 	if _anim_state == &"idle":

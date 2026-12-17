@@ -33,7 +33,6 @@ var _pulse_phase: float = 0.0
 @onready var _status_label: Label3D = $StatusLabel
 
 var _statue_armor_mat: StandardMaterial3D
-var _statue_trim_mat: StandardMaterial3D
 var _statue_accent_mat: StandardMaterial3D
 var _rune_mat: StandardMaterial3D
 var _glow_mat: StandardMaterial3D
@@ -54,6 +53,7 @@ static var _mat_frayed_trim: StandardMaterial3D
 static var _mat_silver: StandardMaterial3D
 static var _mat_gunmetal: StandardMaterial3D
 static var _mat_weathered_stone: StandardMaterial3D
+static var _statue_trim_mat: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -118,17 +118,17 @@ static func _ensure_shared_materials() -> void:
 	_mat_weathered_stone.roughness = 0.92
 	_mat_weathered_stone.metallic = 0.04
 
+	_statue_trim_mat = StandardMaterial3D.new()
+	_statue_trim_mat.albedo_color = Color(0.92, 0.74, 0.24, 1.0)
+	_statue_trim_mat.roughness = 0.26
+	_statue_trim_mat.metallic = 0.80
+
 
 func _init_instance_materials() -> void:
 	_statue_armor_mat = StandardMaterial3D.new()
 	_statue_armor_mat.albedo_color = Color(0.11, 0.40, 0.76, 1.0)
 	_statue_armor_mat.roughness = 0.65
 	_statue_armor_mat.metallic = 0.05
-
-	_statue_trim_mat = StandardMaterial3D.new()
-	_statue_trim_mat.albedo_color = Color(0.92, 0.74, 0.24, 1.0)
-	_statue_trim_mat.roughness = 0.26
-	_statue_trim_mat.metallic = 0.80
 
 	_statue_accent_mat = StandardMaterial3D.new()
 	_statue_accent_mat.emission_enabled = true
@@ -139,12 +139,14 @@ func _init_instance_materials() -> void:
 	_rune_mat.emission_energy_multiplier = 1.6
 	if _rune_ring != null:
 		_rune_ring.material_override = _rune_mat
+		_rune_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if _base_glow != null:
 		_base_glow.material_override = _glow_mat
+		_base_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_pedestal_carvings() -> void:
@@ -242,8 +244,8 @@ func _build_statue() -> void:
 
 	# Muscular bare tanned arms with beige wrist wraps & dark fingerless gloves
 	for side_sign in [-1.0, 1.0]:
-		var sx := side_sign * 0.44
-		var inward := -side_sign
+		var sx: float = side_sign * 0.44
+		var inward: float = -side_sign
 		_add_box(torso, Vector3(0.22, 0.22, 0.22), Vector3(sx + inward * 0.02, 0.46, -0.04), _mat_skin)
 		_add_box(torso, Vector3(0.19, 0.18, 0.22), Vector3(sx + inward * 0.06, 0.37, -0.21), _mat_skin)
 		_add_box(torso, Vector3(0.20, 0.19, 0.12), Vector3(sx + inward * 0.08, 0.36, -0.32), _mat_wrist_wrap)
@@ -290,6 +292,7 @@ func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> Mes
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
@@ -304,6 +307,7 @@ func _add_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, m
 	cm.radial_segments = 12
 	mi.mesh = cm
 	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
 	parent.add_child(mi)
 	return mi
