@@ -2,6 +2,9 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.7.1-beta
+- Dodano ukryty Tryb Deweloperski (nielimitowane złoto, wszystkie bronie i swobodny wybór poziomu) z opcją powrotu do wersji normalnej.
+
 ## v0.7.0-beta
 - Dodano 4 nowe biomy zmieniające się co 20 poziomów: **Pustynna Autostrada** (21–40), **Arktyczna Zamieć** (41–60), **Toksyczne Bagna** (61–80), **Wulkaniczna Otchłań** (81–100).
 - Wydłużono Gorączkę Złota — runda bonusowa i zwykłe poziomy kończą się dopiero po zebraniu lub zniknięcia całego złota.

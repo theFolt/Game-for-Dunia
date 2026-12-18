@@ -108,6 +108,11 @@ enum GameState {
 @onready var day_night_cycle: DayNightCycle = get_node_or_null("DayNightCycle") as DayNightCycle
 
 @onready var credits_panel: Control = %CreditsPanel
+@onready var btn_exit_dev_credits: Button = %BtnExitDevCredits
+@onready var btn_exit_dev_settings: Button = %BtnExitDevSettings
+@onready var dev_passcode_panel: Control = %DevPasscodePanel
+@onready var dev_code_input: LineEdit = %DevCodeInput
+@onready var dev_code_error: Label = %DevCodeError
 @onready var patch_notes_panel: Control = %PatchNotesPanel
 @onready var patch_notes_body: Label = %PatchNotesBody
 
@@ -375,7 +380,7 @@ func _process(delta: float) -> void:
 
 
 func _hide_all_modals() -> void:
-	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, patch_notes_panel, end_panel, boss_warning_overlay, perk_select_overlay, tutorial_overlay]:
+	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, dev_passcode_panel, patch_notes_panel, end_panel, boss_warning_overlay, perk_select_overlay, tutorial_overlay]:
 		if panel != null:
 			panel.visible = false
 	_boss_warning_timer = 0.0
@@ -794,12 +799,13 @@ func _refresh_menu_ui() -> void:
 			day_night_cycle.set_biome(cfg.biome_id)
 
 	if menu_gold_label != null:
-		menu_gold_label.text = "%d" % save_manager.total_gold
+		menu_gold_label.text = "∞ DEV" if save_manager.dev_mode else "%d" % save_manager.total_gold
 	if upg_gold_label != null:
-		upg_gold_label.text = "TWOJE ZŁOTO: %d" % save_manager.total_gold
+		upg_gold_label.text = "TWOJE ZŁOTO: ∞ (TRYB DEV)" if save_manager.dev_mode else "TWOJE ZŁOTO: %d" % save_manager.total_gold
 	if menu_level_btn != null:
 		var boss_tag := "  ☠ BOSS" if cfg.has_boss else ""
-		menu_level_btn.text = "LEVEL %d%s  ▾" % [cfg.level_id, boss_tag]
+		var dev_tag := "  [DEV]" if save_manager.dev_mode else ""
+		menu_level_btn.text = "LEVEL %d%s%s  ▾" % [cfg.level_id, boss_tag, dev_tag]
 	if menu_level_info != null:
 		menu_level_info.text = "%s (%s)  •  Cel: %d m  •  Trudność: %.2fx" % [
 			cfg.biome_name, cfg.sector_name, int(cfg.target_distance), cfg.difficulty
@@ -879,6 +885,11 @@ func _on_btn_weapon_select_pressed() -> void:
 func _refresh_settings_ui() -> void:
 	if save_manager == null:
 		return
+
+	if btn_exit_dev_settings != null:
+		btn_exit_dev_settings.visible = save_manager.dev_mode
+	if btn_exit_dev_credits != null:
+		btn_exit_dev_credits.visible = save_manager.dev_mode
 
 	if btn_settings_mute != null:
 		btn_settings_mute.text = "DŹWIĘK: WYŁ." if save_manager.is_muted else "DŹWIĘK: WŁ."
@@ -963,10 +974,9 @@ func _rebuild_level_grid() -> void:
 	for child in level_grid.get_children():
 		child.queue_free()
 
-	var max_unlocked := save_manager.unlocked_level
-	# Show up to 20 most recent unlocked levels cleanly in a 4-column grid
-	var start_lvl := maxi(1, max_unlocked - 19)
-	for lvl in range(start_lvl, max_unlocked + 1):
+	var max_lvl := maxi(100, save_manager.selected_level + 10) if save_manager.dev_mode else save_manager.unlocked_level
+	var start_lvl := 1 if save_manager.dev_mode else maxi(1, max_lvl - 19)
+	for lvl in range(start_lvl, max_lvl + 1):
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(160, 86)
 		btn.add_theme_font_size_override("font_size", 28)
@@ -1009,7 +1019,10 @@ func _on_btn_next_level_pressed() -> void:
 	_click()
 	if save_manager == null:
 		return
-	save_manager.selected_level = mini(save_manager.unlocked_level, save_manager.selected_level + 1)
+	if save_manager.dev_mode:
+		save_manager.selected_level += 1
+	else:
+		save_manager.selected_level = mini(save_manager.unlocked_level, save_manager.selected_level + 1)
 	save_manager.save_data()
 	_refresh_menu_ui()
 
@@ -1452,3 +1465,64 @@ func _on_btn_close_patch_notes_pressed() -> void:
 		patch_notes_panel.visible = false
 	if settings_panel != null:
 		settings_panel.visible = true
+
+
+func _on_dev_author_gui_input(event: InputEvent) -> void:
+	var tapped := (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT)
+	if not tapped:
+		return
+	_click()
+	if save_manager != null and save_manager.dev_mode:
+		_on_btn_exit_dev_pressed()
+		return
+	if credits_panel != null:
+		credits_panel.visible = false
+	if dev_code_error != null:
+		dev_code_error.visible = false
+	if dev_code_input != null:
+		dev_code_input.text = ""
+	if dev_passcode_panel != null:
+		dev_passcode_panel.visible = true
+		if dev_code_input != null:
+			dev_code_input.grab_focus()
+
+
+func _on_btn_dev_cancel_pressed() -> void:
+	_click()
+	if dev_passcode_panel != null:
+		dev_passcode_panel.visible = false
+	if credits_panel != null:
+		credits_panel.visible = true
+
+
+func _on_dev_code_submitted(_text: String) -> void:
+	_on_btn_dev_unlock_pressed()
+
+
+func _on_btn_dev_unlock_pressed() -> void:
+	if save_manager == null or dev_code_input == null:
+		return
+	var entered := dev_code_input.text.strip_edges()
+	if entered == SaveManager.DEV_PASSCODE:
+		save_manager.set_dev_mode(true)
+		if dev_passcode_panel != null:
+			dev_passcode_panel.visible = false
+		if dev_code_error != null:
+			dev_code_error.visible = false
+		_refresh_menu_ui()
+		if credits_panel != null:
+			credits_panel.visible = true
+		if audio_manager != null:
+			audio_manager.play("gate_good", -4.0, 0.05, 50)
+	else:
+		if dev_code_error != null:
+			dev_code_error.visible = true
+		if audio_manager != null:
+			audio_manager.play("gate_bad", -6.0, 0.05, 50)
+
+
+func _on_btn_exit_dev_pressed() -> void:
+	_click()
+	if save_manager != null:
+		save_manager.set_dev_mode(false)
+	_refresh_menu_ui()

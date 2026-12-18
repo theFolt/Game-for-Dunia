@@ -5,6 +5,12 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.7.1-beta",
+		"notes": [
+			"Dodano ukryty Tryb Deweloperski (nielimitowane złoto, wszystkie bronie i swobodny wybór poziomu) z opcją powrotu do wersji normalnej",
+		],
+	},
+	{
 		"version": "v0.7.0-beta",
 		"notes": [
 			"Dodano 4 nowe biomy zmieniające się co 20 poziomów: Pustynna Autostrada (21-40), Arktyczna Zamieć (41-60), Toksyczne Bagna (61-80), Wulkaniczna Otchłań (81-100)",

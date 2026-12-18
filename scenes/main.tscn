@@ -1157,6 +1157,15 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "PATCH NOTES"
 
+[node name="BtnExitDevSettings" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_btn")
+text = "TRYB DEV: WŁ. (WRÓĆ DO NORMALNEJ)"
+
 [node name="SaveStatusLabel" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -1260,19 +1269,130 @@ Antigravity (AI)
 • 3D units, city skyline, day/night cycle & shaders
 • Synthwave BGM, procedural WAV SFX, UI & Android tuning
 
-WRITING THE PROMPTS:
-theFolt (Human)
-• Just been writing prompts and giving ideas!
+WRITING THE PROMPTS:"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="DevSecretAuthor" type="Label" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
+layout_mode = 2
+mouse_filter = 0
+theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 1)
+theme_override_font_sizes/font_size = 28
+text = "theFolt (Human)"
+horizontal_alignment = 1
+
+[node name="BodyBottom" type="Label" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 1)
+theme_override_font_sizes/font_size = 28
+text = "• Just been writing prompts and giving ideas!
 
 Built with Godot 4 & pure AI teamwork."
 horizontal_alignment = 1
 autowrap_mode = 2
+
+[node name="BtnExitDevCredits" type="Button" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 74)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_danger_btn")
+text = "WYŁĄCZ TRYB DEV (WERSJA NORMALNA)"
 
 [node name="BtnCloseCredits" type="Button" parent="UI/RootControl/CreditsPanel/Center/Card/VBox"]
 custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "WRÓĆ DO USTAWIEŃ"
+
+[node name="DevPasscodePanel" type="Control" parent="UI/RootControl"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DimBg" type="ColorRect" parent="UI/RootControl/DevPasscodePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.07, 0.84)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/DevPasscodePanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/DevPasscodePanel/Center"]
+custom_minimum_size = Vector2(780, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/DevPasscodePanel/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="UI/RootControl/DevPasscodePanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_font_sizes/font_size = 40
+text = "TRYB DEWELOPERSKI"
+horizontal_alignment = 1
+
+[node name="Desc" type="Label" parent="UI/RootControl/DevPasscodePanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.92, 0.98, 1)
+theme_override_font_sizes/font_size = 26
+text = "Wpisz kod dostępu:"
+horizontal_alignment = 1
+
+[node name="DevCodeInput" type="LineEdit" parent="UI/RootControl/DevPasscodePanel/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+theme_override_font_sizes/font_size = 36
+placeholder_text = "****"
+alignment = 1
+max_length = 8
+secret = true
+virtual_keyboard_type = 2
+
+[node name="DevCodeError" type="Label" parent="UI/RootControl/DevPasscodePanel/Center/Card/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.32, 0.32, 1)
+theme_override_font_sizes/font_size = 24
+text = "Błędny kod dostępu!"
+horizontal_alignment = 1
+
+[node name="NavRow" type="HBoxContainer" parent="UI/RootControl/DevPasscodePanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BtnDevCancel" type="Button" parent="UI/RootControl/DevPasscodePanel/Center/Card/VBox/NavRow"]
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "ANULUJ"
+
+[node name="BtnDevUnlock" type="Button" parent="UI/RootControl/DevPasscodePanel/Center/Card/VBox/NavRow"]
+custom_minimum_size = Vector2(0, 78)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
+text = "ODBLOKUJ"
 
 [node name="PatchNotesPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
@@ -1560,6 +1680,12 @@ text = "MENU GŁÓWNE"
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
 [connection signal="pressed" from="UI/RootControl/CreditsPanel/Center/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]
+[connection signal="gui_input" from="UI/RootControl/CreditsPanel/Center/Card/VBox/DevSecretAuthor" to="." method="_on_dev_author_gui_input"]
+[connection signal="pressed" from="UI/RootControl/CreditsPanel/Center/Card/VBox/BtnExitDevCredits" to="." method="_on_btn_exit_dev_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnExitDevSettings" to="." method="_on_btn_exit_dev_pressed"]
+[connection signal="pressed" from="UI/RootControl/DevPasscodePanel/Center/Card/VBox/NavRow/BtnDevCancel" to="." method="_on_btn_dev_cancel_pressed"]
+[connection signal="pressed" from="UI/RootControl/DevPasscodePanel/Center/Card/VBox/NavRow/BtnDevUnlock" to="." method="_on_btn_dev_unlock_pressed"]
+[connection signal="text_submitted" from="UI/RootControl/DevPasscodePanel/Center/Card/VBox/DevCodeInput" to="." method="_on_dev_code_submitted"]
 [connection signal="pressed" from="UI/RootControl/PatchNotesPanel/Center/Card/VBox/BtnClosePatchNotes" to="." method="_on_btn_close_patch_notes_pressed"]
 [connection signal="pressed" from="UI/RootControl/MainMenuPanel/BottomDock/VBox/BtnWeaponSelect" to="." method="_on_btn_weapon_select_pressed"]
 [connection signal="pressed" from="UI/RootControl/PerkSelectOverlay/Center/Card/VBox/BtnPerk0" to="." method="_on_btn_perk_pressed" binds=[0]]

@@ -52,6 +52,9 @@ var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var fps_limit: int = 60 # Allowed: 30, 45, 60, 0 (Unlimited)
 var selected_weapon: int = 0 # 0=Karabin, 1=Strzelba (Lvl 5), 2=Laser (Lvl 10)
 var tutorial_seen: bool = false
+var dev_mode: bool = false
+
+const DEV_PASSCODE: String = "7784"
 
 
 func _ready() -> void:
@@ -66,10 +69,12 @@ func _notification(what: int) -> void:
 
 
 func is_endless_unlocked() -> bool:
-	return unlocked_level >= ENDLESS_UNLOCK_LEVEL
+	return dev_mode or unlocked_level >= ENDLESS_UNLOCK_LEVEL
 
 
 func is_weapon_unlocked(weapon_id: int) -> bool:
+	if dev_mode:
+		return weapon_id >= 0 and weapon_id <= 2
 	match weapon_id:
 		0:
 			return true
@@ -133,7 +138,7 @@ func get_upgrade_cost(upgrade_key: String) -> int:
 
 
 func can_afford_upgrade(upgrade_key: String) -> bool:
-	return total_gold >= get_upgrade_cost(upgrade_key)
+	return dev_mode or total_gold >= get_upgrade_cost(upgrade_key)
 
 
 func has_affordable_upgrade() -> bool:
@@ -146,11 +151,11 @@ func has_affordable_upgrade() -> bool:
 
 
 func buy_upgrade(upgrade_key: String) -> bool:
-	var cost := get_upgrade_cost(upgrade_key)
-	if total_gold < cost:
-		return false
-
-	total_gold -= cost
+	if not dev_mode:
+		var cost := get_upgrade_cost(upgrade_key)
+		if total_gold < cost:
+			return false
+		total_gold -= cost
 	match upgrade_key:
 		"start_squad":
 			upgrade_start_squad += 1
@@ -166,6 +171,16 @@ func buy_upgrade(upgrade_key: String) -> bool:
 	save_data()
 	data_changed.emit()
 	return true
+
+
+func set_dev_mode(enabled: bool) -> void:
+	dev_mode = enabled
+	if not dev_mode:
+		selected_level = clampi(selected_level, 1, unlocked_level)
+		if not is_weapon_unlocked(selected_weapon):
+			selected_weapon = 0
+	save_data()
+	data_changed.emit()
 
 
 func add_gold(amount: int) -> void:
@@ -239,6 +254,7 @@ func _build_payload() -> Dictionary:
 		"fps_limit": fps_limit,
 		"selected_weapon": selected_weapon,
 		"tutorial_seen": tutorial_seen,
+		"dev_mode": dev_mode,
 	}
 
 
@@ -246,7 +262,11 @@ func _apply_payload(d: Dictionary) -> void:
 	updated_at = int(d.get("updated_at", 0))
 	total_gold = maxi(0, int(d.get("total_gold", 0)))
 	unlocked_level = maxi(1, int(d.get("unlocked_level", 1)))
-	selected_level = clampi(int(d.get("selected_level", 1)), 1, unlocked_level)
+	dev_mode = bool(d.get("dev_mode", false))
+	if dev_mode:
+		selected_level = maxi(1, int(d.get("selected_level", 1)))
+	else:
+		selected_level = clampi(int(d.get("selected_level", 1)), 1, unlocked_level)
 	best_endless_kills = maxi(0, int(d.get("best_endless_kills", 0)))
 	best_endless_distance = maxi(0, int(d.get("best_endless_distance", 0)))
 	missions_completed_total = maxi(0, int(d.get("missions_completed_total", 0)))
