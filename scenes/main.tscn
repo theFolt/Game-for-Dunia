@@ -1139,11 +1139,23 @@ max_value = 2.2
 step = 0.05
 value = 1.35
 
-[node name="BtnOpenCredits" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
+[node name="InfoRow" type="HBoxContainer" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BtnOpenCredits" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox/InfoRow"]
 custom_minimum_size = Vector2(0, 66)
 layout_mode = 2
-theme_override_font_sizes/font_size = 26
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
 text = "CREDITS / AUTORZY"
+
+[node name="BtnOpenPatchNotes" type="Button" parent="UI/RootControl/SettingsPanel/Center/Card/VBox/InfoRow"]
+custom_minimum_size = Vector2(0, 66)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 24
+text = "PATCH NOTES"
 
 [node name="SaveStatusLabel" type="Label" parent="UI/RootControl/SettingsPanel/Center/Card/VBox"]
 unique_name_in_owner = true
@@ -1262,6 +1274,191 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "WRÓĆ DO USTAWIEŃ"
 
+[node name="PatchNotesPanel" type="Control" parent="UI/RootControl"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DimBg" type="ColorRect" parent="UI/RootControl/PatchNotesPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.07, 0.8)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/PatchNotesPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/PatchNotesPanel/Center"]
+custom_minimum_size = Vector2(920, 1280)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/PatchNotesPanel/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="UI/RootControl/PatchNotesPanel/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_font_sizes/font_size = 48
+text = "PATCH NOTES"
+horizontal_alignment = 1
+
+[node name="Scroll" type="ScrollContainer" parent="UI/RootControl/PatchNotesPanel/Center/Card/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PatchNotesBody" type="Label" parent="UI/RootControl/PatchNotesPanel/Center/Card/VBox/Scroll"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(840, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 1)
+theme_override_font_sizes/font_size = 24
+text = "Ładowanie..."
+autowrap_mode = 2
+
+[node name="BtnClosePatchNotes" type="Button" parent="UI/RootControl/PatchNotesPanel/Center/Card/VBox"]
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "WRÓĆ DO USTAWIEŃ"
+
+[node name="TutorialOverlay" type="Control" parent="UI/RootControl"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="DimBg" type="ColorRect" parent="UI/RootControl/TutorialOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.03, 0.05, 0.1, 0.84)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/TutorialOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/TutorialOverlay/Center"]
+custom_minimum_size = Vector2(900, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/TutorialOverlay/Center/Card"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 18
+
+[node name="TutorialHeader" type="Label" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 34
+text = "SAMOUCZEK  (1 / 4)"
+horizontal_alignment = 1
+
+[node name="TutorialImage" type="TextureRect" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 320)
+layout_mode = 2
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TutorialTitle" type="Label" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.25, 1)
+theme_override_font_sizes/font_size = 38
+text = "TYTUŁ STRONY"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="TutorialBody" type="Label" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 180)
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.92, 0.95, 0.98, 1)
+theme_override_font_sizes/font_size = 26
+text = "Opis mechaniki..."
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="TutorialDots" type="Label" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.65, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 28
+text = "●   ○   ○   ○"
+horizontal_alignment = 1
+
+[node name="SwipeNote" type="Label" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.78, 0.88, 0.8)
+theme_override_font_sizes/font_size = 20
+text = "◀ Przesuń palcem lub użyj przycisków ▶"
+horizontal_alignment = 1
+
+[node name="NavRow" type="HBoxContainer" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BtnTutPrev" type="Button" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+text = "◀ WSTECZ"
+
+[node name="BtnTutNext" type="Button" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox/NavRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 84)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 28
+theme_override_styles/normal = SubResource("StyleBoxFlat_start_btn")
+text = "DALEJ ▶"
+
+[node name="BtnTutSkip" type="Button" parent="UI/RootControl/TutorialOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "POMIŃ SAMOUCZEK"
+
 [node name="EndScreenPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
@@ -1356,16 +1553,22 @@ text = "MENU GŁÓWNE"
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsGraphics" to="." method="_on_btn_settings_graphics_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnSettingsFpsLimit" to="." method="_on_btn_settings_fps_limit_pressed"]
 [connection signal="value_changed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SensSlider" to="." method="_on_sens_slider_changed"]
-[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnOpenCredits" to="." method="_on_btn_open_credits_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/InfoRow/BtnOpenCredits" to="." method="_on_btn_open_credits_pressed"]
+[connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/InfoRow/BtnOpenPatchNotes" to="." method="_on_btn_open_patch_notes_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SaveRow/BtnExportSave" to="." method="_on_btn_export_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/SaveRow/BtnImportSave" to="." method="_on_btn_import_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
 [connection signal="pressed" from="UI/RootControl/CreditsPanel/Center/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]
+[connection signal="pressed" from="UI/RootControl/PatchNotesPanel/Center/Card/VBox/BtnClosePatchNotes" to="." method="_on_btn_close_patch_notes_pressed"]
 [connection signal="pressed" from="UI/RootControl/MainMenuPanel/BottomDock/VBox/BtnWeaponSelect" to="." method="_on_btn_weapon_select_pressed"]
 [connection signal="pressed" from="UI/RootControl/PerkSelectOverlay/Center/Card/VBox/BtnPerk0" to="." method="_on_btn_perk_pressed" binds=[0]]
 [connection signal="pressed" from="UI/RootControl/PerkSelectOverlay/Center/Card/VBox/BtnPerk1" to="." method="_on_btn_perk_pressed" binds=[1]]
 [connection signal="pressed" from="UI/RootControl/PerkSelectOverlay/Center/Card/VBox/BtnPerk2" to="." method="_on_btn_perk_pressed" binds=[2]]
+[connection signal="gui_input" from="UI/RootControl/TutorialOverlay" to="." method="_on_tutorial_gui_input"]
+[connection signal="pressed" from="UI/RootControl/TutorialOverlay/Center/Card/VBox/NavRow/BtnTutPrev" to="." method="_on_btn_tut_prev_pressed"]
+[connection signal="pressed" from="UI/RootControl/TutorialOverlay/Center/Card/VBox/NavRow/BtnTutNext" to="." method="_on_btn_tut_next_pressed"]
+[connection signal="pressed" from="UI/RootControl/TutorialOverlay/Center/Card/VBox/BtnTutSkip" to="." method="_on_btn_tut_skip_pressed"]
 [connection signal="gui_input" from="UI/RootControl/BossWarningOverlay" to="." method="_on_boss_warning_gui_input"]
 [connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndPrimary" to="." method="_on_btn_end_primary_pressed"]
 [connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndMenu" to="." method="_on_btn_back_to_menu_pressed"]

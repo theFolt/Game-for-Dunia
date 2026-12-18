@@ -1,0 +1,51 @@
+# Changelog — Game for Dunia
+
+> Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
+
+## v0.7.0-beta
+- Dodano 4 nowe biomy zmieniające się co 20 poziomów: **Pustynna Autostrada** (21–40), **Arktyczna Zamieć** (41–60), **Toksyczne Bagna** (61–80), **Wulkaniczna Otchłań** (81–100).
+- Wydłużono Gorączkę Złota — runda bonusowa i zwykłe poziomy kończą się dopiero po zebraniu lub zniknięcia całego złota.
+- Żetony ulepszeń pojawiają się na wszystkich 3 pasach we wczesnej/środkowej fazie biegu (bez pauzowania gry i bez nakładania na bramki).
+- Dodano 4-stronicowy samouczek z grafikami dla nowych graczy przy pierwszym uruchomieniu.
+- Dodano ekran **Patch Notes** w Ustawieniach z historią wszystkich wersji.
+
+## v0.6.0-beta
+- Pojedynki z Bossami na środku autostrady z zatrzymaniem scrollowania i powtarzaną animacją ataku.
+- Wyskakujące ostrzeżenie przed rundą z Bossem (pomijane kliknięciem lub po 4,5 s).
+- 3 warianty Bossów (Kolos, Miotacz, Nekromanta), faza szału poniżej 40% HP i czerwone strefy AoE na pasach.
+- Slow-motion przy dobiciu Bossa oraz bonusowa runda Gorączka Złota.
+- Wybuchowe beczki na pasach, pasek Adrenaliny (Gorączka Ognia), paski HP 3D nad Tankami/Barykadami i odblokowywane bronie (Karabin / Strzelba / Laser).
+
+## v0.5.3-beta
+- Ustawienia jakości grafiki (Niska / Średnia / Wysoka) oraz limitu FPS (30 / 45 / 60 / Bez limitu).
+- Optymalizacja termiczna CPU/GPU: redukcja cieni, throttling cyklu dnia/nocy i odległych zombie, pooling popupów.
+
+## v0.5.2-beta
+- Stały klucz podpisujący Android APK (`ANDROID_KEYSTORE_BASE64`) umożliwiający aktualizację gry w miejscu bez utraty zapisu.
+
+## v0.5.1-beta
+- Wolniejsze, precyzyjniejsze sterowanie oraz nieruchome bramki, złoto i przeszkody na drodze.
+- Zombie i Bossowie maszerują bezpośrednio w stronę gracza po swoim pasie.
+
+## v0.5.0-beta
+- Naprawiono działanie pauzy podczas poziomu.
+- Spokojniejsza muzyka tła bez drażniących pisków.
+- Odświeżone modele 3D jednostek, zrujnowane miasto i autostrada oraz graficzne UI 9-patch.
+
+## v0.4.1-beta
+- Nowe modele 3D żołnierzy, gigantów i zombie, limit oddziału do 30 jednostek (start od 1) i widoczna tarcza.
+- Cykl dnia i nocy oraz spójny styl UI Tactical Arcade.
+
+## v0.4.0-beta
+- Automatyczny zapis lokalny między instalacjami i wersjami (`user://` + `Documents/GameForDunia` + schowek).
+- Animacja śmierci Bossa przed ekranem Zwycięstwa / Porażki.
+
+## v0.3.0-beta
+- Niska kamera nad jezdnią, mgła liniowa ukrywająca horyzont i 5 proceduralnych tekstur budynków.
+
+## v0.2.0-beta
+- Krótszy zasięg strzału + ulepszenie zasięgu, losowe pasy dla wrogów i bramek, rekrutowani Giganci w oddziale.
+- Koniec poziomu dopiero po pokonaniu wszystkich wrogów, brak złota w Endless i droższe ulepszenia.
+
+## v0.1.0-beta
+- Pierwsze wydanie grywalne APK: 3-pasowa autostrada, hordy zombie, Bossowie co 5 poziomów, 3 typy Gigantów, Power-Upy, Misje, tryb Endless, audio BGM/SFX i strona Credits.

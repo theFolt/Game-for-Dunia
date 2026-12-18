@@ -13,6 +13,7 @@ extends Node
 
 # Normalized time of day: 0.0 = Midnight, 0.25 = Dawn, 0.5 = Noon, 0.75 = Sunset
 var time_of_day: float = 0.62
+var current_biome_id: int = 0
 
 # Keyframes: (t, sky_top, sky_horizon, sun_color, sun_energy, ambient_energy)
 const KEYFRAMES: Array[Dictionary] = [
@@ -76,6 +77,11 @@ func _ready() -> void:
 	_apply_cycle(time_of_day)
 
 
+func set_biome(biome_id: int) -> void:
+	current_biome_id = biome_id
+	_apply_cycle(time_of_day)
+
+
 func _process(delta: float) -> void:
 	if cycle_duration_seconds <= 0.0:
 		return
@@ -84,6 +90,13 @@ func _process(delta: float) -> void:
 	if _accum >= UPDATE_INTERVAL:
 		_accum = fmod(_accum, UPDATE_INTERVAL)
 		_apply_cycle(time_of_day)
+
+
+func _apply_tint(base: Color, tint: Color, strength: float = 0.45) -> Color:
+	var multiplied := base * tint
+	var tinted := multiplied.lerp(tint * base.v, tint.s * strength)
+	tinted.a = base.a
+	return tinted
 
 
 func _apply_cycle(t: float) -> void:
@@ -112,10 +125,20 @@ func _apply_cycle(t: float) -> void:
 	var sun_eng: float = lerpf(float(kf_a["sun_energy"]), float(kf_b["sun_energy"]), u)
 	var amb_eng: float = lerpf(float(kf_a["ambient_energy"]), float(kf_b["ambient_energy"]), u)
 
+	var palette: Dictionary = BiomeConfig.get_biome_palette(current_biome_id)
+	var sky_tint: Color = palette.get("sky_tint", Color.WHITE) as Color
+	var fog_tint: Color = palette.get("fog_tint", Color.WHITE) as Color
+	var light_tint: Color = palette.get("light_tint", Color.WHITE) as Color
+
+	sky_top = _apply_tint(sky_top, sky_tint, 0.45)
+	sky_hor = _apply_tint(sky_hor, sky_tint, 0.45)
+	var fog_col := _apply_tint(sky_hor, fog_tint, 0.50)
+	sun_col = _apply_tint(sun_col, light_tint, 0.35)
+
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment
 		env.ambient_light_energy = amb_eng
-		env.fog_light_color = sky_hor
+		env.fog_light_color = fog_col
 		if env.sky != null and env.sky.sky_material is ProceduralSkyMaterial:
 			var sky_mat := env.sky.sky_material as ProceduralSkyMaterial
 			sky_mat.sky_top_color = sky_top

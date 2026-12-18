@@ -16,11 +16,19 @@ signal segment_recycled(segment: HighwaySegment)
 @export var recycle_z_threshold: float = HighwayConfig.SEGMENT_LENGTH * 1.4
 
 var distance_traveled: float = 0.0
+var current_biome_id: int = 0
 var _segments: Array[HighwaySegment] = []
 
 
 func _ready() -> void:
 	_spawn_initial_segments()
+
+
+func set_biome(biome_id: int) -> void:
+	current_biome_id = clampi(biome_id, 0, HighwaySegment.BIOME_COUNT - 1)
+	for segment in _segments:
+		if is_instance_valid(segment):
+			segment.set_biome(current_biome_id)
 
 
 func _process(delta: float) -> void:
@@ -46,6 +54,7 @@ func _spawn_initial_segments() -> void:
 		segment.name = "HighwaySegment_%02d" % i
 		segment.position = Vector3(0.0, 0.0, seg_len - float(i) * seg_len)
 		add_child(segment)
+		segment.set_biome(current_biome_id)
 		_segments.append(segment)
 
 
@@ -70,7 +79,10 @@ func _recycle_passed_segments() -> void:
 		if segment.position.z > recycle_z_threshold:
 			frontmost_z -= seg_len
 			segment.position.z = frontmost_z
-			segment.randomize_details()
+			if segment.current_biome_id != current_biome_id:
+				segment.set_biome(current_biome_id)
+			else:
+				segment.randomize_details()
 			segment_recycled.emit(segment)
 
 

@@ -49,6 +49,14 @@ enum GameState {
 @onready var btn_perk_0: Button = %BtnPerk0
 @onready var btn_perk_1: Button = %BtnPerk1
 @onready var btn_perk_2: Button = %BtnPerk2
+@onready var tutorial_overlay: Control = %TutorialOverlay
+@onready var tutorial_header: Label = %TutorialHeader
+@onready var tutorial_image: TextureRect = %TutorialImage
+@onready var tutorial_title: Label = %TutorialTitle
+@onready var tutorial_body: Label = %TutorialBody
+@onready var tutorial_dots: Label = %TutorialDots
+@onready var btn_tut_prev: Button = %BtnTutPrev
+@onready var btn_tut_next: Button = %BtnTutNext
 @onready var damage_vignette: ColorRect = %DamageVignette
 
 # Live-3D Main Menu
@@ -97,8 +105,11 @@ enum GameState {
 
 @onready var world_environment: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
 @onready var directional_light: DirectionalLight3D = get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+@onready var day_night_cycle: DayNightCycle = get_node_or_null("DayNightCycle") as DayNightCycle
 
 @onready var credits_panel: Control = %CreditsPanel
+@onready var patch_notes_panel: Control = %PatchNotesPanel
+@onready var patch_notes_body: Label = %PatchNotesBody
 
 @onready var end_panel: Control = %EndScreenPanel
 @onready var end_card: Control = %EndCard
@@ -134,6 +145,33 @@ const PERK_TITLES: Array[String] = [
 	"🧲 MAGNES NA ZŁOTO\n+25% Złota i większy zasięg zbierania",
 	"🪖 WSPARCIE ODDZIAŁU\n+4 Żołnierzy (lub +DMG przy limicie)",
 	"🛡 TARCZA TAKTYCZNA\n+2 Tarcze ochronne natychmiast",
+]
+
+var _tutorial_page: int = 0
+var _tutorial_drag_start_x: float = 0.0
+var _tutorial_dragging: bool = false
+
+const TUTORIAL_PAGES: Array[Dictionary] = [
+	{
+		"title": "STEROWANIE I 3 PASY",
+		"body": "Przesuwaj palcem w lewo i w prawo, aby ustawiać oddział na 3 pasach autostrady.\nŻołnierze strzelają automatycznie — unikaj barykad i hordy zombie!",
+		"image": "res://assets/sprites/player_soldier/front_idle.png",
+	},
+	{
+		"title": "BRAMKI, ŻETONY I GIGANCI",
+		"body": "Wbijaj w niebieskie bramki (+żołnierze / x2) i ostrzeliwuj czerwone, by zmienić je na plus.\nNa pasach pojawią się też 3 żetony ulepszeń oraz cokoły Gigantów do naładowania!",
+		"image": "res://assets/sprites/giant_commando/front_idle.png",
+	},
+	{
+		"title": "ZŁOTO, BECZKI I GORĄCZKA",
+		"body": "Zbieraj złote bryłki na ulepszenia oraz odblokowanie Strzelby (Lvl 5) i Lasera (Lvl 10).\nStrzelaj w czerwone beczki, by wysadzić całe fale, i ładuj Adrenalinę do trybu Gorączki!",
+		"image": "res://assets/sprites/props/gold_ore.png",
+	},
+	{
+		"title": "POJEDYNKI Z BOSSAMI",
+		"body": "Co 5 poziomów na środku autostrady czeka Boss (Kolos, Miotacz lub Nekromanta).\nGdy Boss się zatrzyma, unikaj czerwonych stref na pasach — po wygranej czeka Gorączka Złota!",
+		"image": "res://assets/sprites/zombie_tank/front_idle.png",
+	},
 ]
 
 
@@ -270,18 +308,23 @@ func _process(delta: float) -> void:
 		return
 
 	if state == GameState.GOLD_RUSH:
-		_gold_rush_timer -= delta
-		_gold_rush_spawn_timer -= delta
-		if _gold_rush_spawn_timer <= 0.0 and lane_spawner != null:
-			_gold_rush_spawn_timer = 0.58
-			lane_spawner.spawn_gold_rush_row(13.5)
+		if _gold_rush_timer > 0.0:
+			_gold_rush_timer -= delta
+			_gold_rush_spawn_timer -= delta
+			if _gold_rush_spawn_timer <= 0.0 and lane_spawner != null:
+				_gold_rush_spawn_timer = 0.58
+				lane_spawner.spawn_gold_rush_row(13.5)
 		if combat != null:
 			combat._resolve_lane_object_interactions(delta)
+		var gold_left := lane_spawner.get_active_gold_count() if lane_spawner != null else 0
 		if progress_label != null:
-			progress_label.text = "GORĄCZKA ZŁOTA!  %.1fs" % maxf(0.0, _gold_rush_timer)
+			if _gold_rush_timer > 0.0:
+				progress_label.text = "GORĄCZKA ZŁOTA!  %.1fs" % maxf(0.0, _gold_rush_timer)
+			else:
+				progress_label.text = "ZBIERZ ZŁOTO! (%d)" % gold_left
 		if hud_gold_label != null and combat != null:
 			hud_gold_label.text = "%d" % combat.run_gold
-		if _gold_rush_timer <= 0.0:
+		if _gold_rush_timer <= 0.0 and gold_left == 0:
 			_show_victory_popup()
 		return
 
@@ -307,18 +350,16 @@ func _process(delta: float) -> void:
 
 	_update_hud()
 
-	# Mid-run Roguelite Perk choice (at 50% progress in Campaign, or every 2 waves in Endless)
-	if _current_level != null and highway != null and combat != null and _boss_warning_timer <= 0.0:
-		if not _current_level.is_endless and not _perk_triggered and highway.distance_traveled >= _current_level.target_distance * 0.48:
+	# Early/mid-run 3-lane Upgrade Perk Tokens (at 28% progress in Campaign, or every 2 waves in Endless)
+	if _current_level != null and highway != null and combat != null and lane_spawner != null and _boss_warning_timer <= 0.0:
+		if not _current_level.is_endless and not _perk_triggered and highway.distance_traveled >= _current_level.target_distance * 0.28:
 			_perk_triggered = true
-			_open_perk_selection()
-			return
+			lane_spawner.spawn_perk_token_row(highway.scroll_speed)
 		elif _current_level.is_endless and combat.current_wave >= _perk_next_endless_wave:
 			_perk_next_endless_wave += 2
-			_open_perk_selection()
-			return
+			lane_spawner.spawn_perk_token_row(highway.scroll_speed)
 
-	# Campaign stage completion: stop spawning at target distance, then finish ONLY when ALL enemies (incl. Boss) are dead!
+	# Campaign stage completion: stop spawning at target distance, then finish ONLY when ALL enemies & gold are cleared!
 	if _current_level != null and not _current_level.is_endless and highway != null and combat != null:
 		if _current_level.has_boss and not combat.boss_already_spawned and highway.distance_traveled >= _current_level.target_distance * 0.85:
 			combat.spawn_mini_boss()
@@ -328,12 +369,13 @@ func _process(delta: float) -> void:
 			if combat.is_spawning_enabled:
 				combat.stop_spawning()
 			var boss_ok := (not _current_level.has_boss) or combat.boss_killed
-			if boss_ok and combat.get_alive_enemy_count() == 0:
+			var gold_ok := _current_level.has_boss or (lane_spawner == null) or (lane_spawner.get_active_gold_count() == 0)
+			if boss_ok and combat.get_alive_enemy_count() == 0 and gold_ok:
 				_begin_victory_sequence()
 
 
 func _hide_all_modals() -> void:
-	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, end_panel, boss_warning_overlay, perk_select_overlay]:
+	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, patch_notes_panel, end_panel, boss_warning_overlay, perk_select_overlay, tutorial_overlay]:
 		if panel != null:
 			panel.visible = false
 	_boss_warning_timer = 0.0
@@ -377,6 +419,8 @@ func _enter_menu() -> void:
 		swipe_hint_label.visible = false
 
 	_refresh_menu_ui()
+	if save_manager != null and not save_manager.tutorial_seen:
+		_open_tutorial()
 
 
 func _start_run_with_config(cfg: LevelConfig) -> void:
@@ -401,9 +445,13 @@ func _start_run_with_config(cfg: LevelConfig) -> void:
 		swipe_hint_label.visible = _swipe_hint_timer > 0.0
 
 	if highway != null:
+		highway.set_biome(cfg.biome_id)
 		highway.distance_traveled = 0.0
 		highway.scroll_speed = _current_level.scroll_speed
 		highway.is_scrolling = true
+
+	if day_night_cycle != null:
+		day_night_cycle.set_biome(cfg.biome_id)
 
 	if squad != null:
 		squad.reset_position()
@@ -512,6 +560,8 @@ func _begin_gold_rush() -> void:
 	if highway != null:
 		highway.scroll_speed = 13.5
 		highway.is_scrolling = true
+	if lane_spawner != null:
+		lane_spawner.set_gold_scroll_speed(13.5)
 	if squad != null:
 		squad.set_process(true)
 		squad.set_process_unhandled_input(true)
@@ -664,7 +714,11 @@ func _update_hud() -> void:
 			progress_label.text = "ENDLESS  •  %d m  •  Fala %d" % [int(dist), combat.current_wave if combat != null else 1]
 		elif combat != null and not combat.is_spawning_enabled:
 			var rem := combat.get_alive_enemy_count()
-			progress_label.text = "WYCZYŚĆ HORDĘ! (Pozostało: %d)" % rem
+			var gold_rem := lane_spawner.get_active_gold_count() if lane_spawner != null else 0
+			if rem == 0 and gold_rem > 0:
+				progress_label.text = "ZBIERZ ZŁOTO! (Pozostało: %d)" % gold_rem
+			else:
+				progress_label.text = "WYCZYŚĆ HORDĘ! (Pozostało: %d)" % rem
 		else:
 			var pct := int(clampf(dist / maxf(1.0, _current_level.target_distance), 0.0, 1.0) * 100.0)
 			progress_label.text = "%s  •  %d%%" % [_current_level.title, pct]
@@ -733,6 +787,12 @@ func _refresh_menu_ui() -> void:
 
 	var cfg := LevelConfig.get_level(save_manager.selected_level)
 
+	if state == GameState.MENU:
+		if highway != null:
+			highway.set_biome(cfg.biome_id)
+		if day_night_cycle != null:
+			day_night_cycle.set_biome(cfg.biome_id)
+
 	if menu_gold_label != null:
 		menu_gold_label.text = "%d" % save_manager.total_gold
 	if upg_gold_label != null:
@@ -741,8 +801,8 @@ func _refresh_menu_ui() -> void:
 		var boss_tag := "  ☠ BOSS" if cfg.has_boss else ""
 		menu_level_btn.text = "LEVEL %d%s  ▾" % [cfg.level_id, boss_tag]
 	if menu_level_info != null:
-		menu_level_info.text = "%s  •  Cel: %d m  •  Trudność: %.2fx" % [
-			cfg.sector_name, int(cfg.target_distance), cfg.difficulty
+		menu_level_info.text = "%s (%s)  •  Cel: %d m  •  Trudność: %.2fx" % [
+			cfg.biome_name, cfg.sector_name, int(cfg.target_distance), cfg.difficulty
 		]
 
 	if btn_open_upgrades != null:
@@ -1274,3 +1334,121 @@ func _on_btn_import_save_pressed() -> void:
 			save_status_label.text = "Brak poprawnego kodu zapisu w schowku."
 		if audio_manager != null:
 			audio_manager.play("gate_bad", -6.0, 0.05, 50)
+
+
+func _open_tutorial() -> void:
+	if tutorial_overlay == null:
+		return
+	_tutorial_page = 0
+	_refresh_tutorial_page()
+	tutorial_overlay.visible = true
+
+
+func _close_tutorial() -> void:
+	if tutorial_overlay != null:
+		tutorial_overlay.visible = false
+	if save_manager != null and not save_manager.tutorial_seen:
+		save_manager.tutorial_seen = true
+		save_manager.save_data()
+
+
+func _refresh_tutorial_page() -> void:
+	var total := TUTORIAL_PAGES.size()
+	_tutorial_page = clampi(_tutorial_page, 0, total - 1)
+	var page: Dictionary = TUTORIAL_PAGES[_tutorial_page]
+
+	if tutorial_header != null:
+		tutorial_header.text = "SAMOUCZEK  (%d / %d)" % [_tutorial_page + 1, total]
+	if tutorial_title != null:
+		tutorial_title.text = str(page.get("title", ""))
+	if tutorial_body != null:
+		tutorial_body.text = str(page.get("body", ""))
+	if tutorial_image != null:
+		var img_path := str(page.get("image", ""))
+		if not img_path.is_empty():
+			tutorial_image.texture = load(img_path) as Texture2D
+
+	if tutorial_dots != null:
+		var dots := ""
+		for i in range(total):
+			dots += ("●" if i == _tutorial_page else "○")
+			if i < total - 1:
+				dots += "   "
+		tutorial_dots.text = dots
+
+	if btn_tut_prev != null:
+		btn_tut_prev.disabled = (_tutorial_page == 0)
+	if btn_tut_next != null:
+		btn_tut_next.text = "ZACZNIJ GRĘ! ✓" if (_tutorial_page == total - 1) else "DALEJ ▶"
+
+
+func _on_btn_tut_prev_pressed() -> void:
+	if _tutorial_page > 0:
+		_tutorial_page -= 1
+		_refresh_tutorial_page()
+		if audio_manager != null:
+			audio_manager.play("ui_click", -6.0, 0.04, 40)
+
+
+func _on_btn_tut_next_pressed() -> void:
+	if _tutorial_page < TUTORIAL_PAGES.size() - 1:
+		_tutorial_page += 1
+		_refresh_tutorial_page()
+		if audio_manager != null:
+			audio_manager.play("ui_click", -6.0, 0.04, 40)
+	else:
+		if audio_manager != null:
+			audio_manager.play("gate_good", -5.0, 0.05, 50)
+		_close_tutorial()
+
+
+func _on_btn_tut_skip_pressed() -> void:
+	if audio_manager != null:
+		audio_manager.play("ui_click", -6.0, 0.04, 40)
+	_close_tutorial()
+
+
+func _on_tutorial_gui_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		if t.pressed:
+			_tutorial_drag_start_x = t.position.x
+			_tutorial_dragging = true
+		elif _tutorial_dragging:
+			_tutorial_dragging = false
+			var dx := t.position.x - _tutorial_drag_start_x
+			if dx < -60.0:
+				_on_btn_tut_next_pressed()
+			elif dx > 60.0:
+				_on_btn_tut_prev_pressed()
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_tutorial_drag_start_x = mb.position.x
+				_tutorial_dragging = true
+			elif _tutorial_dragging:
+				_tutorial_dragging = false
+				var dx := mb.position.x - _tutorial_drag_start_x
+				if dx < -60.0:
+					_on_btn_tut_next_pressed()
+				elif dx > 60.0:
+					_on_btn_tut_prev_pressed()
+
+
+func _on_btn_open_patch_notes_pressed() -> void:
+	_click()
+	if settings_panel != null:
+		settings_panel.visible = false
+	if patch_notes_body != null:
+		patch_notes_body.text = PatchNotes.get_formatted_text()
+	if patch_notes_panel != null:
+		patch_notes_panel.visible = true
+
+
+func _on_btn_close_patch_notes_pressed() -> void:
+	_click()
+	if patch_notes_panel != null:
+		patch_notes_panel.visible = false
+	if settings_panel != null:
+		settings_panel.visible = true

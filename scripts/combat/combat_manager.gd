@@ -950,6 +950,20 @@ func _resolve_lane_object_interactions(delta: float) -> void:
 				_trigger_game_over()
 				return
 
+	# 7. 3-Lane Upgrade Perk Tokens (pick 1 of 3, consumes entire row)
+	for tok in _spawner.perk_tokens:
+		if not is_instance_valid(tok) or tok.collected:
+			continue
+		if absf(tok.position.z - sz) <= 1.25 and absf(sx - tok.position.x) <= (tok.collect_radius + squad_half_w * 0.7):
+			var chosen_row := tok.row_id
+			var chosen_perk := tok.perk_id
+			for other_tok in _spawner.perk_tokens:
+				if is_instance_valid(other_tok) and other_tok.row_id == chosen_row:
+					other_tok.collected = true
+					other_tok.queue_free()
+			apply_perk(chosen_perk)
+			break
+
 
 func _apply_powerup(crate: PowerUpCrate) -> void:
 	match crate.powerup_type:

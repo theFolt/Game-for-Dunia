@@ -14,6 +14,7 @@ const GOLD_SCENE: PackedScene = preload("res://scenes/world/gold_pickup.tscn")
 const BARRICADE_SCENE: PackedScene = preload("res://scenes/world/barricade.tscn")
 const POWERUP_SCENE: PackedScene = preload("res://scenes/world/powerup_crate.tscn")
 const BARREL_SCENE: PackedScene = preload("res://scenes/world/explosive_barrel.tscn")
+const PERK_TOKEN_SCENE: PackedScene = preload("res://scenes/world/perk_token.tscn")
 
 @export var spawn_z: float = -78.0
 
@@ -27,6 +28,7 @@ var _barricade_timer: float = 6.5
 var _giant_timer: float = 9.0
 var _powerup_timer: float = 12.0
 var _barrel_timer: float = 7.5
+var _perk_row_counter: int = 0
 
 var _gate_interval: float = 6.0
 var _giant_interval: float = 16.5
@@ -41,6 +43,7 @@ var barricades: Array[Barricade] = []
 var giants: Array[GiantPedestal] = []
 var powerups: Array[PowerUpCrate] = []
 var barrels: Array[ExplosiveBarrel] = []
+var perk_tokens: Array[PerkToken] = []
 
 
 func setup(highway: InfiniteHighway) -> void:
@@ -55,6 +58,7 @@ func start_run(gate_interval: float, giant_interval: float, difficulty: float, l
 	_level_id = level_id
 	_allow_gold = allow_gold
 	_giant_spawn_index = 0
+	_perk_row_counter = 0
 	_gate_timer = 2.4
 	_gold_timer = 1.8
 	_barricade_timer = 6.0
@@ -88,6 +92,9 @@ func freeze_scrolling() -> void:
 	for br in barrels:
 		if is_instance_valid(br):
 			br.scroll_speed_ref = 0.0
+	for pt in perk_tokens:
+		if is_instance_valid(pt):
+			pt.scroll_speed_ref = 0.0
 
 
 func clear_all() -> void:
@@ -99,6 +106,7 @@ func clear_all() -> void:
 	giants.clear()
 	powerups.clear()
 	barrels.clear()
+	perk_tokens.clear()
 
 
 func _pick_random_lane_x() -> float:
@@ -229,6 +237,46 @@ func spawn_gold_rush_row(road_speed: float) -> void:
 		golds.append(gold)
 
 
+func get_active_gold_count() -> int:
+	var count := 0
+	for g in golds:
+		if is_instance_valid(g) and not g.collected:
+			count += 1
+	return count
+
+
+func set_gold_scroll_speed(road_speed: float) -> void:
+	for g in golds:
+		if is_instance_valid(g):
+			g.scroll_speed_ref = road_speed
+
+
+func spawn_perk_token_row(road_speed: float) -> void:
+	var target_z := spawn_z - 2.0
+	for g in gates:
+		if is_instance_valid(g) and absf(g.position.z - target_z) < 10.0:
+			target_z = g.position.z - 11.5
+	for b in barricades:
+		if is_instance_valid(b) and absf(b.position.z - target_z) < 9.0:
+			target_z = minf(target_z, b.position.z - 10.0)
+
+	_gate_timer = maxf(_gate_timer, 2.4)
+	_barricade_timer = maxf(_barricade_timer, 2.0)
+
+	_perk_row_counter += 1
+	var row_id := _perk_row_counter
+	var pool := [0, 1, 2, 3, 4, 5]
+	pool.shuffle()
+
+	for lane_idx in range(3):
+		var tok := PERK_TOKEN_SCENE.instantiate() as PerkToken
+		var lane := lane_idx as HighwayConfig.Lane
+		tok.position = Vector3(HighwayConfig.get_lane_center_x(lane), 0.0, target_z)
+		add_child(tok)
+		tok.setup(pool[lane_idx], row_id, road_speed)
+		perk_tokens.append(tok)
+
+
 func _on_barricade_destroyed(barricade: Barricade, by_bullets: bool) -> void:
 	if by_bullets and _allow_gold:
 		barricade_broken_for_gold.emit(barricade, barricade.gold_reward)
@@ -241,6 +289,7 @@ func _prune_freed() -> void:
 	_prune_array(giants)
 	_prune_array(powerups)
 	_prune_array(barrels)
+	_prune_array(perk_tokens)
 
 
 func _prune_array(arr: Array) -> void:

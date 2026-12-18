@@ -17,6 +17,8 @@ const SECTOR_NAMES: PackedStringArray = [
 var level_id: int
 var title: String
 var sector_name: String
+var biome_id: int = 0
+var biome_name: String = "Zrujnowane Miasto"
 var rng_seed: int
 var is_endless: bool = false
 var has_boss: bool = false
@@ -39,12 +41,15 @@ static func get_level(level_id_in: int) -> LevelConfig:
 	cfg.is_endless = false
 	cfg.has_boss = (cfg.level_id % 5 == 0)
 	cfg.rng_seed = cfg.level_id * 7919 + 1337
+	cfg.biome_id = BiomeConfig.get_biome_for_level(cfg.level_id)
+	cfg.biome_name = BiomeConfig.get_biome_name(cfg.biome_id)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = cfg.rng_seed
 
-	var idx := (cfg.level_id - 1) % SECTOR_NAMES.size()
-	cfg.sector_name = "STREFA BOSSA" if cfg.has_boss else SECTOR_NAMES[idx]
+	var sectors: PackedStringArray = BiomeConfig.get_sector_names(cfg.biome_id)
+	var idx := (cfg.level_id - 1) % sectors.size()
+	cfg.sector_name = "STREFA BOSSA" if cfg.has_boss else sectors[idx]
 	cfg.title = "LEVEL %d" % cfg.level_id
 
 	var step := float(cfg.level_id - 1)

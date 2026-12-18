@@ -51,6 +51,7 @@ var drag_sensitivity: float = 1.35
 var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var fps_limit: int = 60 # Allowed: 30, 45, 60, 0 (Unlimited)
 var selected_weapon: int = 0 # 0=Karabin, 1=Strzelba (Lvl 5), 2=Laser (Lvl 10)
+var tutorial_seen: bool = false
 
 
 func _ready() -> void:
@@ -237,6 +238,7 @@ func _build_payload() -> Dictionary:
 		"graphics_quality": graphics_quality,
 		"fps_limit": fps_limit,
 		"selected_weapon": selected_weapon,
+		"tutorial_seen": tutorial_seen,
 	}
 
 
@@ -272,6 +274,7 @@ func _apply_payload(d: Dictionary) -> void:
 	fps_limit = raw_fps if raw_fps in [0, 30, 45, 60] else 60
 	var raw_w := clampi(int(d.get("selected_weapon", 0)), 0, 2)
 	selected_weapon = raw_w if is_weapon_unlocked(raw_w) else 0
+	tutorial_seen = bool(d.get("tutorial_seen", false))
 
 
 func save_data() -> void:
