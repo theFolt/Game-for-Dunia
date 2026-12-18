@@ -20,6 +20,8 @@ var consumed: bool = false
 var scroll_speed_ref: float = HighwayConfig.DEFAULT_SCROLL_SPEED
 
 var _pulse_timer: float = 0.0
+var _hit_count: int = 0
+var _hit_progress: float = 0.0
 
 @onready var _panel_mesh: MeshInstance3D = $Panel
 @onready var _label: Label3D = $Label
@@ -65,13 +67,21 @@ func setup(type: GateType, start_value: int, highway_speed: float, can_shoot: bo
 	scroll_speed_ref = highway_speed
 	shootable = can_shoot and (type == GateType.ADD_SOLDIERS)
 	consumed = false
+	_hit_count = 0
+	_hit_progress = 0.0
 	_refresh_visuals()
 
 
 func on_bullet_hit() -> bool:
 	if consumed or not shootable:
 		return false
-	value += 1
+	var step_gain := 1.0 / (1.0 + float(_hit_count) * 0.25)
+	_hit_count += 1
+	_hit_progress += step_gain
+	var whole := int(floor(_hit_progress))
+	if whole >= 1:
+		value += whole
+		_hit_progress -= float(whole)
 	_pulse_timer = 0.08
 	_refresh_visuals()
 	return true

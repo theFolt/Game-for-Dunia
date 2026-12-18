@@ -159,12 +159,12 @@ func _spawn_modifier_gate(road_speed: float) -> void:
 	add_child(gate)
 
 	var roll := randf()
-	if roll < 0.36:
-		gate.setup(ModifierGate.GateType.ADD_SOLDIERS, -randi_range(3, 6), road_speed, true)
-	elif roll < 0.72:
-		gate.setup(ModifierGate.GateType.ADD_SOLDIERS, randi_range(2, 5), road_speed, true)
-	elif roll < 0.88:
-		gate.setup(ModifierGate.GateType.FIRE_RATE_BOOST, 20, road_speed, false)
+	if roll < 0.38:
+		gate.setup(ModifierGate.GateType.ADD_SOLDIERS, -randi_range(2, 4), road_speed, true)
+	elif roll < 0.76:
+		gate.setup(ModifierGate.GateType.ADD_SOLDIERS, randi_range(1, 3), road_speed, true)
+	elif roll < 0.92:
+		gate.setup(ModifierGate.GateType.FIRE_RATE_BOOST, 10, road_speed, false)
 	else:
 		gate.setup(ModifierGate.GateType.MULTIPLY_SOLDIERS, 2, road_speed, false)
 

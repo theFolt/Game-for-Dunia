@@ -2,6 +2,12 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.7.3-beta
+- Zmieniono skalowanie obrażeń po przekroczeniu limitu 30 żołnierzy na malejące przyrosty oraz wyświetlanie jako mnożnik z przecinkiem (np. `DMG x1,42`).
+- Osłabiono bonusy z bramek modyfikatorów i wprowadzono malejący przyrost z kolejnych trafień pociskami.
+- Pasek postępu na górze poziomu pokazuje teraz procent zabitych lub znikniętych przeciwników zamiast wygenerowanego dystansu.
+- Nazwa pobieranego pliku APK zawiera teraz numer wersji (`game-for-dunia-v0.7.3-beta.apk`).
+
 ## v0.7.2-beta
 - Wzbogacono biomy o szczegółowe obiekty 3D (kaniony, kaktusy, lodowce, ośnieżone sosny, jeziora kwasu, silosy, rzeki lawy i iglice) oraz lekkie cząsteczki pogody.
 - Po wyjściu z Trybu Dev wszystkie kupione w nim ulepszenia i poziom wracają do stanu sprzed jego włączenia.

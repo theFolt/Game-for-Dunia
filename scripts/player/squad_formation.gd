@@ -5,7 +5,7 @@ extends Node3D
 ## (GiantSquadUnit), and propagates active Shield visibility to every unit.
 
 signal soldier_count_changed(new_count: int)
-signal overflow_power_gained(added_pct: int, total_pct: int)
+signal overflow_power_gained(added_mult: float, total_mult: float)
 
 @export var soldier_scene: PackedScene
 @export var starting_soldiers: int = 1
@@ -126,12 +126,15 @@ func remove_soldiers(amount: int) -> void:
 
 
 func set_soldier_count(target_count: int, snap_positions: bool = false) -> void:
-	# Convert any units gained past 30 into squad DMG bonus!
+	# Convert any units gained past 30 into diminishing-returns DMG multiplier!
 	if target_count > max_soldiers:
 		var overflow := target_count - max_soldiers
-		var added := float(overflow) * 0.04 # +4% DMG per overflow soldier
-		overflow_damage_bonus += added
-		overflow_power_gained.emit(int(round(added * 100.0)), get_overflow_damage_percent())
+		var added := 0.0
+		for _i in range(overflow):
+			var step_gain := 0.05 / (1.0 + overflow_damage_bonus * 2.2)
+			overflow_damage_bonus += step_gain
+			added += step_gain
+		overflow_power_gained.emit(added, get_overflow_damage_multiplier())
 
 	var clamped_count := clampi(target_count, 0, max_soldiers)
 

@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.7.3-beta",
+		"notes": [
+			"Zmieniono skalowanie obrażeń po przekroczeniu limitu 30 żołnierzy na malejące przyrosty oraz wyświetlanie jako mnożnik z przecinkiem (np. DMG x1,42)",
+			"Osłabiono bonusy z bramek modyfikatorów i wprowadzono malejący przyrost z kolejnych trafień pociskami",
+			"Pasek postępu na górze poziomu pokazuje teraz procent zabitych lub znikniętych przeciwników zamiast dystansu",
+			"Nazwa pobieranego pliku APK zawiera teraz numer wersji",
+		],
+	},
+	{
 		"version": "v0.7.2-beta",
 		"notes": [
 			"Wzbogacono wszystkie biomy o szczegółowe obiekty 3D (kaniony, kaktusy, lodowce, ośnieżone sosny, jeziora kwasu, silosy, rzeki lawy i iglice) oraz lekkie cząsteczki pogody",

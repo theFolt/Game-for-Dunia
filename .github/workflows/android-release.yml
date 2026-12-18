@@ -105,10 +105,12 @@ jobs:
           if [[ "$TAG" != v* ]]; then
             TAG="v1.0.0"
           fi
+          APK_NAME="game-for-dunia-${TAG}.apk"
+          cp builds/game-for-dunia.apk "builds/${APK_NAME}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" builds/game-for-dunia.apk --clobber
+            gh release upload "$TAG" "builds/${APK_NAME}" --clobber
           else
-            gh release create "$TAG" builds/game-for-dunia.apk \
+            gh release create "$TAG" "builds/${APK_NAME}" \
               --title "Game for Dunia $TAG (Android APK)" \
-              --notes "100% AI-generated 3-lane highway zombie shooter built with Godot 4. Download \`game-for-dunia.apk\` below and install on Android (arm64-v8a)."
+              --notes "100% AI-generated 3-lane highway zombie shooter built with Godot 4. Download \`${APK_NAME}\` below and install on Android (arm64-v8a)."
           fi

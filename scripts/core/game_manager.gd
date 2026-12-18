@@ -711,8 +711,9 @@ func _update_hud() -> void:
 			progress_bar.max_value = 100.0
 			progress_bar.value = fmod(dist, 100.0)
 		else:
-			progress_bar.max_value = _current_level.target_distance
-			progress_bar.value = minf(dist, _current_level.target_distance)
+			var clear_prog := combat.get_enemy_clear_progress() if combat != null else 0.0
+			progress_bar.max_value = 100.0
+			progress_bar.value = clear_prog * 100.0
 
 	if progress_label != null:
 		if _current_level.is_endless:
@@ -725,7 +726,7 @@ func _update_hud() -> void:
 			else:
 				progress_label.text = "WYCZYŚĆ HORDĘ! (Pozostało: %d)" % rem
 		else:
-			var pct := int(clampf(dist / maxf(1.0, _current_level.target_distance), 0.0, 1.0) * 100.0)
+			var pct := int(round((combat.get_enemy_clear_progress() if combat != null else 0.0) * 100.0))
 			progress_label.text = "%s  •  %d%%" % [_current_level.title, pct]
 
 	if hud_gold_label != null and combat != null:

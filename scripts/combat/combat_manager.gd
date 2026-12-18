@@ -33,6 +33,9 @@ signal game_over(total_kills: int, wave_reached: int, run_gold: int)
 var is_combat_active: bool = false
 var is_spawning_enabled: bool = false
 var total_kills: int = 0
+var enemies_spawned_total: int = 0
+var enemies_cleared_total: int = 0
+var expected_total_enemies: int = 1
 var current_wave: int = 1
 var run_gold: int = 0
 
@@ -141,6 +144,13 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 		zombie_pool.release_all()
 
 	total_kills = 0
+	enemies_spawned_total = 0
+	enemies_cleared_total = 0
+	var run_dur := _level_cfg.target_distance / maxf(1.0, _highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED)
+	var avg_interval := maxf(min_spawn_interval, _level_cfg.spawn_interval * 0.85)
+	var est_packs := maxi(1, int(round(run_dur / maxf(0.4, avg_interval))))
+	var est_pack_size := 3.0 + _level_cfg.difficulty * 0.8
+	expected_total_enemies = maxi(5, int(round(float(est_packs) * est_pack_size)) + (1 if _level_cfg.has_boss else 0))
 	current_wave = 1
 	run_gold = 0
 	_fire_timer = 0.0
@@ -214,6 +224,7 @@ func spawn_mini_boss() -> void:
 	if not boss.boss_special_attack.is_connected(_on_boss_special_attack):
 		boss.boss_special_attack.connect(_on_boss_special_attack)
 	boss.activate(zombie_pool, ZombieUnit.ZombieType.BOSS, spawn_pos, _level_cfg.difficulty, scroll_speed)
+	_register_spawned_zombie(boss)
 	var v_idx := maxi(0, (_level_cfg.level_id / 5) - 1) % 3
 	boss.set_boss_variant(v_idx as ZombieUnit.BossVariant)
 	active_boss = boss
@@ -225,6 +236,23 @@ func spawn_mini_boss() -> void:
 		_audio.vibrate(90)
 	if _camera != null:
 		_camera.add_shake(0.55)
+
+
+func _register_spawned_zombie(zombie: ZombieUnit) -> void:
+	enemies_spawned_total += 1
+	if not zombie.despawned.is_connected(_on_zombie_despawned):
+		zombie.despawned.connect(_on_zombie_despawned)
+
+
+func _on_zombie_despawned(_zombie: ZombieUnit) -> void:
+	enemies_cleared_total += 1
+
+
+func get_enemy_clear_progress() -> float:
+	var denom := float(enemies_spawned_total) if not is_spawning_enabled else maxf(float(expected_total_enemies), float(enemies_spawned_total))
+	if denom <= 0.0:
+		return 0.0
+	return clampf(float(enemies_cleared_total) / denom, 0.0, 1.0)
 
 
 func _on_boss_duel_started(boss: ZombieUnit) -> void:
@@ -289,6 +317,7 @@ func _on_boss_special_attack(boss: ZombieUnit, variant: int) -> void:
 						var runner := node as ZombieUnit
 						var rx := HighwayConfig.get_lane_center_x(side_lane)
 						runner.activate(zombie_pool, ZombieUnit.ZombieType.RUNNER, Vector3(rx, 0.0, -14.0), _level_cfg.difficulty * 0.75, 0.0)
+						_register_spawned_zombie(runner)
 			_spawn_lane_hazard(lanes[0] as HighwayConfig.Lane, 1.30)
 		_:
 			FloatingPopup.spawn(self, Vector3(0.0, 2.8, -3.5), "UWAGA NA PAS!", Color(1.0, 0.28, 0.22, 1.0), 88)
@@ -447,6 +476,7 @@ func _spawn_zombie_pack() -> void:
 		var spawn_x := clampf(lane_center + randf_range(-0.65, 0.65), -HighwayConfig.PLAYABLE_HALF_WIDTH + 0.35, HighwayConfig.PLAYABLE_HALF_WIDTH - 0.35)
 		var spawn_pos := Vector3(spawn_x, 0.0, spawn_z - randf_range(0.0, 5.5))
 		zombie.activate(zombie_pool, z_type, spawn_pos, hp_mult, scroll_speed)
+		_register_spawned_zombie(zombie)
 
 
 func _pick_zombie_type() -> ZombieUnit.ZombieType:
@@ -603,9 +633,10 @@ func _update_giant_squad_fire(delta: float) -> void:
 			_camera.add_shake(0.08)
 
 
-func _on_overflow_power_gained(added_pct: int, _total_pct: int) -> void:
-	if _squad != null and added_pct > 0:
-		FloatingPopup.spawn(self, _squad.position, "MAX 30! +%d%% DMG" % added_pct, Color(1.0, 0.85, 0.25, 1.0), 92)
+func _on_overflow_power_gained(added_mult: float, total_mult: float) -> void:
+	if _squad != null and added_mult > 0.0:
+		var mult_text := ("MAX 30! DMG x%.2f" % total_mult).replace(".", ",")
+		FloatingPopup.spawn(self, _squad.position, mult_text, Color(1.0, 0.85, 0.25, 1.0), 92)
 
 
 func _on_giant_recruited(pedestal: GiantPedestal, archetype: int) -> void:
@@ -670,6 +701,7 @@ func _trigger_aoe_explosion(center: Vector3, radius: float, splash_damage: float
 
 func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void:
 	total_kills += 1
+	enemies_cleared_total += 1
 	kill_count_changed.emit(total_kills)
 	if _missions != null:
 		_missions.record_event("kill_zombies", 1)
@@ -1070,12 +1102,14 @@ func _resolve_squad_zombie_collisions() -> void:
 					loss = 2
 					_trigger_aoe_explosion(zombie.position, 4.2, 10.0, 0)
 					zombie.kill()
+					enemies_cleared_total += 1
 				elif zombie.zombie_type == ZombieUnit.ZombieType.BOSS:
 					if not zombie.is_boss_dueling:
 						zombie.start_boss_duel()
 					break
 				else:
 					zombie.kill()
+					enemies_cleared_total += 1
 
 				_apply_squad_loss(loss, spos)
 				if _squad.formation.get_soldier_count() <= 0:

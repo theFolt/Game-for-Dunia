@@ -28,6 +28,7 @@ enum BossVariant {
 signal boss_duel_started(boss: ZombieUnit)
 signal boss_attack_hit(boss: ZombieUnit)
 signal boss_special_attack(boss: ZombieUnit, variant: int)
+signal despawned(zombie: ZombieUnit)
 
 const DESPAWN_Z: float = 14.0
 const HIT_FLASH_DURATION: float = 0.065
@@ -401,6 +402,7 @@ func _process(delta: float) -> void:
 			_accum_anim_delta = 0.0
 
 		if position.z >= DESPAWN_Z:
+			despawned.emit(self)
 			deactivate()
 
 	elif is_dying:
