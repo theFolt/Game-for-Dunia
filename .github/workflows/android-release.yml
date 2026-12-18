@@ -51,17 +51,19 @@ jobs:
         run: |
           mkdir -p ~/.android ~/.config/godot builds
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > ~/.android/release.keystore
+            cp ~/.android/release.keystore ~/.android/debug.keystore
             echo "Loaded persistent signing keystore from ANDROID_KEYSTORE_BASE64 secret."
           else
             keytool -keyalg RSA -genkeypair \
               -alias androiddebugkey \
               -keypass android \
-              -keystore ~/.android/debug.keystore \
+              -keystore ~/.android/release.keystore \
               -storepass android \
               -dname "CN=Android Debug,O=Android,C=US" \
               -validity 9999 \
               -deststoretype pkcs12
+            cp ~/.android/release.keystore ~/.android/debug.keystore
           fi
 
           SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -80,6 +82,11 @@ jobs:
           EOF
 
           cp export_presets.cfg.template export_presets.cfg
+          cat >> export_presets.cfg <<EOF
+          keystore/release="${HOME}/.android/release.keystore"
+          keystore/release_user="androiddebugkey"
+          keystore/release_password="android"
+          EOF
 
       - name: Import project resources
         run: |
@@ -87,7 +94,7 @@ jobs:
 
       - name: Export Android APK
         run: |
-          /tmp/godot/godot --headless --path . --export-debug "Android" builds/game-for-dunia.apk
+          /tmp/godot/godot --headless --path . --export-release "Android" builds/game-for-dunia.apk
           ls -lh builds/game-for-dunia.apk
 
       - name: Publish GitHub Release with APK
