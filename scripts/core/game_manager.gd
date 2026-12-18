@@ -203,7 +203,59 @@ func _ready() -> void:
 	if save_manager != null:
 		save_manager.data_changed.connect(_refresh_menu_ui)
 
+	_setup_update_checker()
 	_enter_menu()
+
+
+func _setup_update_checker() -> void:
+	var ui_root := get_node_or_null("UI/RootControl") as Control
+	var checker_script := preload("res://scripts/core/update_checker.gd")
+	var checker := checker_script.new()
+	checker.name = "UpdateChecker"
+	add_child(checker)
+	checker.setup(ui_root, save_manager)
+	checker.status_message.connect(_on_update_status_message)
+	set_meta("_update_checker", checker)
+
+	# Add manual update check button + status label to SettingsPanel
+	var settings_vbox := settings_panel.get_node_or_null("Center/Card/VBox") as VBoxContainer if settings_panel != null else null
+	if settings_vbox != null:
+		var btn_check := Button.new()
+		btn_check.name = "BtnCheckUpdate"
+		btn_check.custom_minimum_size = Vector2(0, 62)
+		btn_check.add_theme_font_size_override("font_size", 23)
+		btn_check.text = "SPRAWDŹ AKTUALIZACJĘ (%s)" % checker.get_current_version()
+		btn_check.pressed.connect(func() -> void:
+			_click()
+			checker.check_manual()
+		)
+		var info_row := settings_vbox.get_node_or_null("InfoRow")
+		settings_vbox.add_child(btn_check)
+		if info_row != null:
+			settings_vbox.move_child(btn_check, info_row.get_index() + 1)
+
+		var status_lbl := Label.new()
+		status_lbl.name = "UpdateStatusLabel"
+		status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		status_lbl.add_theme_font_size_override("font_size", 20)
+		status_lbl.add_theme_color_override("font_color", Color(0.65, 0.85, 1.0, 1.0))
+		status_lbl.visible = false
+		settings_vbox.add_child(status_lbl)
+		settings_vbox.move_child(status_lbl, btn_check.get_index() + 1)
+		set_meta("_update_status_label", status_lbl)
+
+	# Silent background check 1.2s after launch
+	get_tree().create_timer(1.2).timeout.connect(func() -> void:
+		if is_instance_valid(checker):
+			checker.check_auto()
+	)
+
+
+func _on_update_status_message(text: String) -> void:
+	var lbl := get_meta("_update_status_label", null) as Label
+	if lbl != null:
+		lbl.text = text
+		lbl.visible = not text.is_empty()
 
 
 func _apply_safe_area_insets() -> void:

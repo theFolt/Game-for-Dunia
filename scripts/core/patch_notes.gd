@@ -5,6 +5,14 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.7.4-beta",
+		"notes": [
+			"Dodano automatyczne sprawdzanie aktualizacji przy uruchomieniu gry (z publicznego repozytorium GitHub) oraz przycisk ręcznego sprawdzenia w Ustawieniach",
+			"Dodano okno aktualizacji z listą zmian i przyciskiem 1-kliknięcia do pobrania i instalacji nowego APK (z zachowaniem zapisu gry)",
+			"Włączono uprawnienie INTERNET w konfiguracji Android APK",
+		],
+	},
+	{
 		"version": "v0.7.3-beta",
 		"notes": [
 			"Zmieniono skalowanie obrażeń po przekroczeniu limitu 30 żołnierzy na malejące przyrosty oraz wyświetlanie jako mnożnik z przecinkiem (np. DMG x1,42)",

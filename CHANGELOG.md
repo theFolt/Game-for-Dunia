@@ -2,6 +2,11 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.7.4-beta
+- Dodano automatyczne sprawdzanie aktualizacji przy uruchomieniu gry (przez GitHub Releases API) oraz przycisk **Sprawdź aktualizację** w Ustawieniach.
+- Dodano okno nowej wersji z opisem zmian, rozmiarem pliku i przyciskiem **Pobierz i zainstaluj** (otwierającym bezpośredni plik `.apk` do aktualizacji w miejscu z zachowaniem zapisu).
+- Włączono uprawnienie `INTERNET` w szablonie eksportu Androida.
+
 ## v0.7.3-beta
 - Zmieniono skalowanie obrażeń po przekroczeniu limitu 30 żołnierzy na malejące przyrosty oraz wyświetlanie jako mnożnik z przecinkiem (np. `DMG x1,42`).
 - Osłabiono bonusy z bramek modyfikatorów i wprowadzono malejący przyrost z kolejnych trafień pociskami.

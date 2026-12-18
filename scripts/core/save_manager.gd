@@ -52,6 +52,7 @@ var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var fps_limit: int = 60 # Allowed: 30, 45, 60, 0 (Unlimited)
 var selected_weapon: int = 0 # 0=Karabin, 1=Strzelba (Lvl 5), 2=Laser (Lvl 10)
 var tutorial_seen: bool = false
+var skipped_update_version: String = ""
 var dev_mode: bool = false
 var dev_backup: Dictionary = {}
 
@@ -278,6 +279,7 @@ func _build_payload() -> Dictionary:
 		"fps_limit": fps_limit,
 		"selected_weapon": selected_weapon,
 		"tutorial_seen": tutorial_seen,
+		"skipped_update_version": skipped_update_version,
 		"dev_mode": dev_mode,
 		"dev_backup": dev_backup,
 	}
@@ -322,6 +324,7 @@ func _apply_payload(d: Dictionary) -> void:
 	var raw_w := clampi(int(d.get("selected_weapon", 0)), 0, 2)
 	selected_weapon = raw_w if is_weapon_unlocked(raw_w) else 0
 	tutorial_seen = bool(d.get("tutorial_seen", false))
+	skipped_update_version = str(d.get("skipped_update_version", ""))
 
 
 func save_data() -> void:
