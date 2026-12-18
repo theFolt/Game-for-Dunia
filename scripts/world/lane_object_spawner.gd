@@ -13,6 +13,7 @@ const GATE_SCENE: PackedScene = preload("res://scenes/world/modifier_gate.tscn")
 const GOLD_SCENE: PackedScene = preload("res://scenes/world/gold_pickup.tscn")
 const BARRICADE_SCENE: PackedScene = preload("res://scenes/world/barricade.tscn")
 const POWERUP_SCENE: PackedScene = preload("res://scenes/world/powerup_crate.tscn")
+const BARREL_SCENE: PackedScene = preload("res://scenes/world/explosive_barrel.tscn")
 
 @export var spawn_z: float = -78.0
 
@@ -25,6 +26,7 @@ var _gold_timer: float = 2.2
 var _barricade_timer: float = 6.5
 var _giant_timer: float = 9.0
 var _powerup_timer: float = 12.0
+var _barrel_timer: float = 7.5
 
 var _gate_interval: float = 6.0
 var _giant_interval: float = 16.5
@@ -38,6 +40,7 @@ var golds: Array[GoldPickup] = []
 var barricades: Array[Barricade] = []
 var giants: Array[GiantPedestal] = []
 var powerups: Array[PowerUpCrate] = []
+var barrels: Array[ExplosiveBarrel] = []
 
 
 func setup(highway: InfiniteHighway) -> void:
@@ -57,11 +60,34 @@ func start_run(gate_interval: float, giant_interval: float, difficulty: float, l
 	_barricade_timer = 6.0
 	_giant_timer = 8.0
 	_powerup_timer = 11.0
+	_barrel_timer = 7.5
 	is_active = true
 
 
 func stop_run() -> void:
 	is_active = false
+
+
+func freeze_scrolling() -> void:
+	is_active = false
+	for g in gates:
+		if is_instance_valid(g):
+			g.scroll_speed_ref = 0.0
+	for g in golds:
+		if is_instance_valid(g):
+			g.scroll_speed_ref = 0.0
+	for b in barricades:
+		if is_instance_valid(b):
+			b.scroll_speed_ref = 0.0
+	for p in giants:
+		if is_instance_valid(p):
+			p.scroll_speed_ref = 0.0
+	for c in powerups:
+		if is_instance_valid(c):
+			c.scroll_speed_ref = 0.0
+	for br in barrels:
+		if is_instance_valid(br):
+			br.scroll_speed_ref = 0.0
 
 
 func clear_all() -> void:
@@ -72,6 +98,7 @@ func clear_all() -> void:
 	barricades.clear()
 	giants.clear()
 	powerups.clear()
+	barrels.clear()
 
 
 func _pick_random_lane_x() -> float:
@@ -101,6 +128,11 @@ func _process(delta: float) -> void:
 	if _barricade_timer <= 0.0:
 		_barricade_timer = _barricade_interval * randf_range(0.85, 1.2)
 		_spawn_barricade(road_speed)
+
+	_barrel_timer -= delta
+	if _barrel_timer <= 0.0:
+		_barrel_timer = randf_range(8.0, 12.5)
+		_spawn_explosive_barrel(road_speed)
 
 	_powerup_timer -= delta
 	if _powerup_timer <= 0.0:
@@ -179,6 +211,24 @@ func _spawn_giant_pedestal(road_speed: float) -> void:
 	giants.append(giant)
 
 
+func _spawn_explosive_barrel(road_speed: float) -> void:
+	var barrel := BARREL_SCENE.instantiate() as ExplosiveBarrel
+	barrel.position = Vector3(_pick_random_lane_x() + randf_range(-0.25, 0.25), 0.0, spawn_z - 1.5)
+	add_child(barrel)
+	barrel.setup(_difficulty_scale, road_speed)
+	barrels.append(barrel)
+
+
+func spawn_gold_rush_row(road_speed: float) -> void:
+	for lane_idx in range(3):
+		var lane := lane_idx as HighwayConfig.Lane
+		var gold := GOLD_SCENE.instantiate() as GoldPickup
+		gold.position = Vector3(HighwayConfig.get_lane_center_x(lane), 0.0, -48.0 - float(lane_idx) * 1.4)
+		add_child(gold)
+		gold.setup(3, road_speed)
+		golds.append(gold)
+
+
 func _on_barricade_destroyed(barricade: Barricade, by_bullets: bool) -> void:
 	if by_bullets and _allow_gold:
 		barricade_broken_for_gold.emit(barricade, barricade.gold_reward)
@@ -190,6 +240,7 @@ func _prune_freed() -> void:
 	_prune_array(barricades)
 	_prune_array(giants)
 	_prune_array(powerups)
+	_prune_array(barrels)
 
 
 func _prune_array(arr: Array) -> void:

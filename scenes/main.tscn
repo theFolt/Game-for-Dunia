@@ -354,6 +354,14 @@ theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_pill_cyan")
 text = " TARCZA x2 "
 
+[node name="AdrenalinePill" type="Label" parent="UI/RootControl/StatusPillsRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_pill_gold")
+text = " ADRENALINA: 0% "
+
 [node name="SwipeHintLabel" type="Label" parent="UI/RootControl"]
 unique_name_in_owner = true
 visible = false
@@ -373,6 +381,154 @@ theme_override_colors/font_color = Color(1, 0.96, 0.72, 1)
 theme_override_font_sizes/font_size = 40
 text = "◀  PRZESUŃ PALCEM  ▶"
 horizontal_alignment = 1
+
+[node name="BossWarningOverlay" type="Control" parent="UI/RootControl"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+
+[node name="DimBg" type="ColorRect" parent="UI/RootControl/BossWarningOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.08, 0.02, 0.03, 0.65)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/BossWarningOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/BossWarningOverlay/Center"]
+custom_minimum_size = Vector2(820, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/BossWarningOverlay/Center/Card"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="UI/RootControl/BossWarningOverlay/Center/Card/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.28, 0.32, 1)
+theme_override_font_sizes/font_size = 44
+text = "☠ UWAGA: POZIOM Z BOSSEM ☠"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="Desc" type="Label" parent="UI/RootControl/BossWarningOverlay/Center/Card/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.95, 0.92, 0.92, 1)
+theme_override_font_sizes/font_size = 28
+text = "W tej rundzie na środku autostrady czeka potężny Boss.
+Zatrzyma cały oddział na pojedynek 1 na 1!"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="BossWarningTimerBar" type="ProgressBar" parent="UI/RootControl/BossWarningOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 18)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/fill = SubResource("StyleBoxFlat_boss_fill")
+max_value = 4.5
+value = 4.5
+show_percentage = false
+
+[node name="Hint" type="Label" parent="UI/RootControl/BossWarningOverlay/Center/Card/VBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.35, 0.92)
+theme_override_font_sizes/font_size = 24
+text = "Dotknij ekran, aby pominąć"
+horizontal_alignment = 1
+
+[node name="PerkSelectOverlay" type="Control" parent="UI/RootControl"]
+unique_name_in_owner = true
+process_mode = 3
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DimBg" type="ColorRect" parent="UI/RootControl/PerkSelectOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.06, 0.12, 0.78)
+
+[node name="Center" type="CenterContainer" parent="UI/RootControl/PerkSelectOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="UI/RootControl/PerkSelectOverlay/Center"]
+custom_minimum_size = Vector2(860, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="UI/RootControl/PerkSelectOverlay/Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="UI/RootControl/PerkSelectOverlay/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 42
+text = "⚡ WYBIERZ ULEPSZENIE ⚡"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="UI/RootControl/PerkSelectOverlay/Center/Card/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.9, 0.98, 0.9)
+theme_override_font_sizes/font_size = 24
+text = "Wybierz 1 z 3 bonusów na resztę rundy:"
+horizontal_alignment = 1
+
+[node name="BtnPerk0" type="Button" parent="UI/RootControl/PerkSelectOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "PERK 1"
+
+[node name="BtnPerk1" type="Button" parent="UI/RootControl/PerkSelectOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "PERK 2"
+
+[node name="BtnPerk2" type="Button" parent="UI/RootControl/PerkSelectOverlay/Center/Card/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 110)
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "PERK 3"
 
 [node name="MainMenuPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
@@ -533,6 +689,13 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 text = "ENDLESS (Odblokuj na Lvl 5)"
+
+[node name="BtnWeaponSelect" type="Button" parent="UI/RootControl/MainMenuPanel/BottomDock/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 68)
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+text = "BROŃ: KARABIN"
 
 [node name="UpgradesPanel" type="Control" parent="UI/RootControl"]
 unique_name_in_owner = true
@@ -1199,5 +1362,10 @@ text = "MENU GŁÓWNE"
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnResetSave" to="." method="_on_btn_reset_save_pressed"]
 [connection signal="pressed" from="UI/RootControl/SettingsPanel/Center/Card/VBox/BtnCloseSettings" to="." method="_on_btn_close_settings_pressed"]
 [connection signal="pressed" from="UI/RootControl/CreditsPanel/Center/Card/VBox/BtnCloseCredits" to="." method="_on_btn_close_credits_pressed"]
+[connection signal="pressed" from="UI/RootControl/MainMenuPanel/BottomDock/VBox/BtnWeaponSelect" to="." method="_on_btn_weapon_select_pressed"]
+[connection signal="pressed" from="UI/RootControl/PerkSelectOverlay/Center/Card/VBox/BtnPerk0" to="." method="_on_btn_perk_pressed" binds=[0]]
+[connection signal="pressed" from="UI/RootControl/PerkSelectOverlay/Center/Card/VBox/BtnPerk1" to="." method="_on_btn_perk_pressed" binds=[1]]
+[connection signal="pressed" from="UI/RootControl/PerkSelectOverlay/Center/Card/VBox/BtnPerk2" to="." method="_on_btn_perk_pressed" binds=[2]]
+[connection signal="gui_input" from="UI/RootControl/BossWarningOverlay" to="." method="_on_boss_warning_gui_input"]
 [connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndPrimary" to="." method="_on_btn_end_primary_pressed"]
 [connection signal="pressed" from="UI/RootControl/EndScreenPanel/Center/EndCard/VBox/BtnEndMenu" to="." method="_on_btn_back_to_menu_pressed"]

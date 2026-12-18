@@ -14,6 +14,7 @@ enum GameState {
 	PLAYING,
 	PAUSED,
 	ENDING,
+	GOLD_RUSH,
 	VICTORY,
 	DEFEAT,
 }
@@ -40,7 +41,14 @@ enum GameState {
 @onready var giant_pill: Label = %GiantPill
 @onready var powerup_pill: Label = %PowerUpPill
 @onready var shield_pill: Label = %ShieldPill
+@onready var adrenaline_pill: Label = %AdrenalinePill
 @onready var swipe_hint_label: Label = %SwipeHintLabel
+@onready var boss_warning_overlay: Control = %BossWarningOverlay
+@onready var boss_warning_timer_bar: ProgressBar = %BossWarningTimerBar
+@onready var perk_select_overlay: Control = %PerkSelectOverlay
+@onready var btn_perk_0: Button = %BtnPerk0
+@onready var btn_perk_1: Button = %BtnPerk1
+@onready var btn_perk_2: Button = %BtnPerk2
 @onready var damage_vignette: ColorRect = %DamageVignette
 
 # Live-3D Main Menu
@@ -53,6 +61,7 @@ enum GameState {
 @onready var btn_open_upgrades: Button = %BtnOpenUpgrades
 @onready var btn_open_missions: Button = %BtnOpenMissions
 @onready var btn_endless: Button = %BtnEndless
+@onready var btn_weapon_select: Button = %BtnWeaponSelect
 
 # Modals: Upgrades, Missions, Level Grid, Pause, Settings, Credits, End Screen
 @onready var upgrades_panel: Control = %UpgradesPanel
@@ -103,12 +112,29 @@ var _reset_confirm_pending: bool = false
 var _settings_opened_from_pause: bool = false
 var _vignette_alpha: float = 0.0
 var _swipe_hint_timer: float = 0.0
+var _boss_warning_timer: float = 0.0
 var _pulse_time: float = 0.0
 var _end_delay_timer: float = 0.0
 var _pending_end_is_victory: bool = false
 var _pending_defeat_kills: int = 0
 var _pending_defeat_wave: int = 1
 var _pending_defeat_gold: int = 0
+var _slow_mo_timer: float = 0.0
+var _gold_rush_timer: float = 0.0
+var _gold_rush_spawn_timer: float = 0.0
+var _pending_gold_rush: bool = false
+var _perk_triggered: bool = false
+var _perk_next_endless_wave: int = 3
+var _offered_perks: Array[int] = []
+
+const PERK_TITLES: Array[String] = [
+	"🔥 POCISKI ZAPALAJĄCE\n+35% Obrażeń w tej rundzie",
+	"⚡ SZYBKI SPUST\n+25% Szybkostrzelności w tej rundzie",
+	"💠 RYKOSZET\n+1 Przebicie pocisków",
+	"🧲 MAGNES NA ZŁOTO\n+25% Złota i większy zasięg zbierania",
+	"🪖 WSPARCIE ODDZIAŁU\n+4 Żołnierzy (lub +DMG przy limicie)",
+	"🛡 TARCZA TAKTYCZNA\n+2 Tarcze ochronne natychmiast",
+]
 
 
 func _ready() -> void:
@@ -222,19 +248,53 @@ func _process(delta: float) -> void:
 		_vignette_alpha = maxf(0.0, _vignette_alpha - delta * 2.4)
 		damage_vignette.color = Color(0.95, 0.12, 0.16, _vignette_alpha)
 
+	# Boss kill slow-motion recovery (unscaled real-time)
+	if _slow_mo_timer > 0.0:
+		var real_dt := delta / maxf(0.05, Engine.time_scale)
+		_slow_mo_timer -= real_dt
+		if _slow_mo_timer <= 0.0:
+			Engine.time_scale = 1.0
+
 	if state == GameState.ENDING:
 		if highway != null:
 			highway.scroll_speed = lerpf(highway.scroll_speed, 0.0, 1.0 - exp(-3.5 * delta))
 		_end_delay_timer -= delta
 		if _end_delay_timer <= 0.0:
 			if _pending_end_is_victory:
-				_show_victory_popup()
+				if _pending_gold_rush:
+					_begin_gold_rush()
+				else:
+					_show_victory_popup()
 			else:
 				_show_defeat_popup(_pending_defeat_kills, _pending_defeat_wave, _pending_defeat_gold)
 		return
 
+	if state == GameState.GOLD_RUSH:
+		_gold_rush_timer -= delta
+		_gold_rush_spawn_timer -= delta
+		if _gold_rush_spawn_timer <= 0.0 and lane_spawner != null:
+			_gold_rush_spawn_timer = 0.58
+			lane_spawner.spawn_gold_rush_row(13.5)
+		if combat != null:
+			combat._resolve_lane_object_interactions(delta)
+		if progress_label != null:
+			progress_label.text = "GORĄCZKA ZŁOTA!  %.1fs" % maxf(0.0, _gold_rush_timer)
+		if hud_gold_label != null and combat != null:
+			hud_gold_label.text = "%d" % combat.run_gold
+		if _gold_rush_timer <= 0.0:
+			_show_victory_popup()
+		return
+
 	if state != GameState.PLAYING:
 		return
+
+	# Boss round pre-start warning countdown (auto-dismisses after <= 5s or on tap)
+	if _boss_warning_timer > 0.0:
+		_boss_warning_timer -= delta
+		if boss_warning_timer_bar != null:
+			boss_warning_timer_bar.value = maxf(0.0, _boss_warning_timer)
+		if _boss_warning_timer <= 0.0:
+			_dismiss_boss_warning()
 
 	# First-run swipe control hint animation
 	if _swipe_hint_timer > 0.0 and swipe_hint_label != null:
@@ -247,12 +307,24 @@ func _process(delta: float) -> void:
 
 	_update_hud()
 
-	# Campaign stage completion: stop spawning at target distance, then finish ONLY when ALL enemies are dead!
+	# Mid-run Roguelite Perk choice (at 50% progress in Campaign, or every 2 waves in Endless)
+	if _current_level != null and highway != null and combat != null and _boss_warning_timer <= 0.0:
+		if not _current_level.is_endless and not _perk_triggered and highway.distance_traveled >= _current_level.target_distance * 0.48:
+			_perk_triggered = true
+			_open_perk_selection()
+			return
+		elif _current_level.is_endless and combat.current_wave >= _perk_next_endless_wave:
+			_perk_next_endless_wave += 2
+			_open_perk_selection()
+			return
+
+	# Campaign stage completion: stop spawning at target distance, then finish ONLY when ALL enemies (incl. Boss) are dead!
 	if _current_level != null and not _current_level.is_endless and highway != null and combat != null:
 		if _current_level.has_boss and not combat.boss_already_spawned and highway.distance_traveled >= _current_level.target_distance * 0.85:
 			combat.spawn_mini_boss()
 
-		if highway.distance_traveled >= _current_level.target_distance:
+		var boss_duel_won := _current_level.has_boss and combat.boss_killed
+		if highway.distance_traveled >= _current_level.target_distance or boss_duel_won:
 			if combat.is_spawning_enabled:
 				combat.stop_spawning()
 			var boss_ok := (not _current_level.has_boss) or combat.boss_killed
@@ -261,12 +333,15 @@ func _process(delta: float) -> void:
 
 
 func _hide_all_modals() -> void:
-	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, end_panel]:
+	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, end_panel, boss_warning_overlay, perk_select_overlay]:
 		if panel != null:
 			panel.visible = false
+	_boss_warning_timer = 0.0
 
 
 func _enter_menu() -> void:
+	Engine.time_scale = 1.0
+	_slow_mo_timer = 0.0
 	get_tree().paused = false
 	state = GameState.MENU
 	_reset_confirm_pending = false
@@ -343,9 +418,73 @@ func _start_run_with_config(cfg: LevelConfig) -> void:
 		var dmg_mult := save_manager.get_damage_multiplier() if save_manager != null else 1.0
 		var gold_mult := save_manager.get_gold_multiplier() if save_manager != null else 1.0
 		var shoot_range := save_manager.get_shoot_range() if save_manager != null else 20.0
-		combat.start_run(_current_level, dmg_mult, gold_mult, shoot_range)
+		var w_type := save_manager.selected_weapon if save_manager != null else 0
+		combat.start_run(_current_level, dmg_mult, gold_mult, shoot_range, w_type)
+
+	_perk_triggered = false
+	_perk_next_endless_wave = 3
+	_pending_gold_rush = false
+	_gold_rush_timer = 0.0
+	_slow_mo_timer = 0.0
+	Engine.time_scale = 1.0
+
+	# Show pre-round Boss warning popup (tap to skip or auto-dismisses after <= 4.5s)
+	if cfg.has_boss and boss_warning_overlay != null:
+		_boss_warning_timer = 4.5
+		boss_warning_overlay.visible = true
+		if boss_warning_timer_bar != null:
+			boss_warning_timer_bar.max_value = 4.5
+			boss_warning_timer_bar.value = 4.5
+		if combat != null:
+			combat.stop_spawning()
+		if audio_manager != null:
+			audio_manager.play("boss_warning", -3.0, 0.0, 400)
+	else:
+		_boss_warning_timer = 0.0
+		if boss_warning_overlay != null:
+			boss_warning_overlay.visible = false
 
 	_update_hud()
+
+
+func _dismiss_boss_warning() -> void:
+	_boss_warning_timer = 0.0
+	if boss_warning_overlay != null:
+		boss_warning_overlay.visible = false
+	if state == GameState.PLAYING and combat != null and not combat.is_boss_dueling:
+		combat.is_spawning_enabled = true
+		if lane_spawner != null:
+			lane_spawner.is_active = true
+
+
+func _on_boss_warning_gui_input(event: InputEvent) -> void:
+	if (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed) or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed):
+		_dismiss_boss_warning()
+		get_viewport().set_input_as_handled()
+
+
+func _open_perk_selection() -> void:
+	if perk_select_overlay == null:
+		return
+	var pool := [0, 1, 2, 3, 4, 5]
+	pool.shuffle()
+	_offered_perks = [pool[0], pool[1], pool[2]]
+	if btn_perk_0 != null:
+		btn_perk_0.text = PERK_TITLES[_offered_perks[0]]
+	if btn_perk_1 != null:
+		btn_perk_1.text = PERK_TITLES[_offered_perks[1]]
+	if btn_perk_2 != null:
+		btn_perk_2.text = PERK_TITLES[_offered_perks[2]]
+	perk_select_overlay.visible = true
+	get_tree().paused = true
+
+
+func _on_btn_perk_pressed(slot_idx: int) -> void:
+	if perk_select_overlay != null:
+		perk_select_overlay.visible = false
+	get_tree().paused = false
+	if combat != null and slot_idx >= 0 and slot_idx < _offered_perks.size():
+		combat.apply_perk(_offered_perks[slot_idx])
 
 
 func _begin_victory_sequence() -> void:
@@ -353,14 +492,38 @@ func _begin_victory_sequence() -> void:
 		return
 	state = GameState.ENDING
 	_pending_end_is_victory = true
+	var is_boss_lvl := (_current_level != null and _current_level.has_boss)
+	_pending_gold_rush = is_boss_lvl
 	# If a Boss was just defeated, wait 1.9s so the player watches the full Boss death animation!
-	_end_delay_timer = 1.9 if (_current_level != null and _current_level.has_boss) else 0.55
+	_end_delay_timer = 1.9 if is_boss_lvl else 0.55
 
 	if squad != null:
 		squad.set_process(false)
 		squad.set_process_unhandled_input(false)
 	if combat != null:
 		combat.stop_run(false)
+
+
+func _begin_gold_rush() -> void:
+	state = GameState.GOLD_RUSH
+	_pending_gold_rush = false
+	_gold_rush_timer = 3.8
+	_gold_rush_spawn_timer = 0.05
+	if highway != null:
+		highway.scroll_speed = 13.5
+		highway.is_scrolling = true
+	if squad != null:
+		squad.set_process(true)
+		squad.set_process_unhandled_input(true)
+		if squad.formation != null:
+			for s in squad.formation.get_soldiers():
+				if is_instance_valid(s):
+					s.is_stationary = false
+					s.set_animation_state(&"run")
+	if combat != null:
+		FloatingPopup.spawn(combat, Vector3(0.0, 2.5, -6.0), "GORĄCZKA ZŁOTA!", Color(1.0, 0.88, 0.2, 1.0), 116)
+	if audio_manager != null:
+		audio_manager.play("powerup", -2.0, 0.1, 100)
 
 
 func _show_victory_popup() -> void:
@@ -479,6 +642,8 @@ func _on_boss_spawned(boss: ZombieUnit) -> void:
 func _on_boss_defeated() -> void:
 	if boss_bar_container != null:
 		boss_bar_container.visible = false
+	Engine.time_scale = 0.35
+	_slow_mo_timer = 0.45
 
 
 func _update_hud() -> void:
@@ -519,11 +684,12 @@ func _update_hud() -> void:
 			boss_hp_bar.max_value = combat.active_boss.max_hp
 			boss_hp_bar.value = maxf(0.0, combat.active_boss.hp)
 		if boss_hp_label != null:
-			boss_hp_label.text = "BOSS MUTANT  %d / %d" % [ceili(maxf(0.0, combat.active_boss.hp)), ceili(combat.active_boss.max_hp)]
+			var enrage_tag := " (SZAŁ!)" if combat.active_boss.boss_enraged else ""
+			boss_hp_label.text = "%s%s  %d / %d" % [combat.active_boss.get_boss_title(), enrage_tag, ceili(maxf(0.0, combat.active_boss.hp)), ceili(combat.active_boss.max_hp)]
 	elif boss_bar_container != null:
 		boss_bar_container.visible = false
 
-	# Contextual status pills (Giant squad units, Power-Up timer, Shield)
+	# Contextual status pills (Giant squad units, Power-Up timer, Shield, Adrenaline)
 	if giant_pill != null and squad != null and squad.formation != null:
 		var squad_giants := squad.formation.get_giants()
 		if not squad_giants.is_empty():
@@ -550,6 +716,16 @@ func _update_hud() -> void:
 		if combat.shield_charges > 0:
 			shield_pill.text = " TARCZA x%d " % combat.shield_charges
 
+	if adrenaline_pill != null and combat != null:
+		if combat.fever_timer > 0.0:
+			adrenaline_pill.visible = true
+			adrenaline_pill.text = " 🔥 GORĄCZKA: %.1fs " % combat.fever_timer
+		elif combat.adrenaline > 0.0:
+			adrenaline_pill.visible = true
+			adrenaline_pill.text = " ADRENALINA: %d%% " % int(combat.adrenaline)
+		else:
+			adrenaline_pill.visible = false
+
 
 func _refresh_menu_ui() -> void:
 	if save_manager == null:
@@ -574,6 +750,15 @@ func _refresh_menu_ui() -> void:
 
 	if btn_open_missions != null and mission_manager != null:
 		btn_open_missions.text = "MISJE  ●" if mission_manager.has_claimable_mission() else "MISJE"
+
+	if btn_weapon_select != null:
+		var w_name := save_manager.get_weapon_name(save_manager.selected_weapon)
+		var next_hint := ""
+		if not save_manager.is_weapon_unlocked(1):
+			next_hint = "  (Strzelba: Lvl 5)"
+		elif not save_manager.is_weapon_unlocked(2):
+			next_hint = "  (Laser: Lvl 10)"
+		btn_weapon_select.text = "BROŃ: %s%s" % [w_name, next_hint]
 
 	if btn_endless != null:
 		if save_manager.is_endless_unlocked():
@@ -614,6 +799,21 @@ func _refresh_menu_ui() -> void:
 	_refresh_settings_ui()
 	if missions_panel != null and missions_panel.visible:
 		_rebuild_missions_ui()
+
+
+func _on_btn_weapon_select_pressed() -> void:
+	if save_manager == null:
+		return
+	var next_w := (save_manager.selected_weapon + 1) % 3
+	for _i in range(3):
+		if save_manager.is_weapon_unlocked(next_w):
+			save_manager.selected_weapon = next_w
+			save_manager.save_data()
+			_refresh_menu_ui()
+			if audio_manager != null:
+				audio_manager.play("ui_click", -6.0, 0.04, 40)
+			return
+		next_w = (next_w + 1) % 3
 
 
 func _refresh_settings_ui() -> void:

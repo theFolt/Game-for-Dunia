@@ -50,6 +50,7 @@ var show_fps: bool = false
 var drag_sensitivity: float = 1.35
 var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var fps_limit: int = 60 # Allowed: 30, 45, 60, 0 (Unlimited)
+var selected_weapon: int = 0 # 0=Karabin, 1=Strzelba (Lvl 5), 2=Laser (Lvl 10)
 
 
 func _ready() -> void:
@@ -65,6 +66,28 @@ func _notification(what: int) -> void:
 
 func is_endless_unlocked() -> bool:
 	return unlocked_level >= ENDLESS_UNLOCK_LEVEL
+
+
+func is_weapon_unlocked(weapon_id: int) -> bool:
+	match weapon_id:
+		0:
+			return true
+		1:
+			return unlocked_level >= 5
+		2:
+			return unlocked_level >= 10
+		_:
+			return false
+
+
+func get_weapon_name(weapon_id: int) -> String:
+	match weapon_id:
+		1:
+			return "STRZELBA"
+		2:
+			return "LASER"
+		_:
+			return "KARABIN"
 
 
 func get_starting_soldiers() -> int:
@@ -213,6 +236,7 @@ func _build_payload() -> Dictionary:
 		"drag_sensitivity": drag_sensitivity,
 		"graphics_quality": graphics_quality,
 		"fps_limit": fps_limit,
+		"selected_weapon": selected_weapon,
 	}
 
 
@@ -246,6 +270,8 @@ func _apply_payload(d: Dictionary) -> void:
 	graphics_quality = clampi(int(d.get("graphics_quality", 1)), 0, 2)
 	var raw_fps := int(d.get("fps_limit", 60))
 	fps_limit = raw_fps if raw_fps in [0, 30, 45, 60] else 60
+	var raw_w := clampi(int(d.get("selected_weapon", 0)), 0, 2)
+	selected_weapon = raw_w if is_weapon_unlocked(raw_w) else 0
 
 
 func save_data() -> void:

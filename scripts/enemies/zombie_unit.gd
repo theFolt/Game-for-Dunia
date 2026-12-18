@@ -19,19 +19,35 @@ enum ZombieType {
 	BOSS = 4,
 }
 
+enum BossVariant {
+	COLOSSUS = 0,
+	THROWER = 1,
+	NECROMANCER = 2,
+}
+
+signal boss_duel_started(boss: ZombieUnit)
+signal boss_attack_hit(boss: ZombieUnit)
+signal boss_special_attack(boss: ZombieUnit, variant: int)
+
 const DESPAWN_Z: float = 14.0
 const HIT_FLASH_DURATION: float = 0.065
 const DEATH_LINGER_DURATION: float = 0.45
 const BOSS_DEATH_DURATION: float = 1.85
 const SHOCKWAVE_DURATION: float = 0.32
+const BOSS_DUEL_Z: float = -3.4
+const BOSS_ATTACK_CYCLE_DURATION: float = 1.45
+const BOSS_ATTACK_HIT_PHASE: float = 0.50
 
 var zombie_type: ZombieType = ZombieType.BASIC
+var boss_variant: BossVariant = BossVariant.COLOSSUS
+var boss_enraged: bool = false
 var max_hp: float = 2.0
 var hp: float = 2.0
 var move_speed: float = 6.0
 var hit_radius: float = 0.55
 var is_alive: bool = false
 var is_dying: bool = false
+var is_boss_dueling: bool = false
 var scroll_speed_ref: float = HighwayConfig.DEFAULT_SCROLL_SPEED
 
 var _pool: ObjectPool
@@ -40,6 +56,9 @@ var _is_flashing: bool = false
 var _death_timer: float = 0.0
 var _death_duration: float = DEATH_LINGER_DURATION
 var _shockwave_timer: float = 0.0
+var _boss_attack_timer: float = 0.0
+var _boss_attack_hit_fired: bool = false
+var _boss_special_timer: float = 2.8
 var _anim_phase: float = 0.0
 var _anim_frame_offset: int = 0
 var _accum_anim_delta: float = 0.0
@@ -103,6 +122,8 @@ var _right_shorts_mesh: MeshInstance3D
 var _right_foot_mesh: MeshInstance3D
 
 var _shockwave_sphere: MeshInstance3D
+var _hp_bar_bg: MeshInstance3D
+var _hp_bar_fill: MeshInstance3D
 
 # Tracking arrays for fast zero-allocation hit-flash & death fade.
 var _all_meshes: Array[MeshInstance3D] = []
@@ -130,9 +151,13 @@ static var _mesh_foot: BoxMesh
 static var _mesh_spike: CylinderMesh
 static var _mesh_horn: CylinderMesh
 static var _mesh_shockwave: SphereMesh
+static var _mesh_hp_bg: QuadMesh
+static var _mesh_hp_fill: QuadMesh
 
 static var _mat_hit_flash: StandardMaterial3D
 static var _mat_shockwave: StandardMaterial3D
+static var _mat_hp_bg: StandardMaterial3D
+static var _mat_hp_fill: StandardMaterial3D
 static var _mat_blister: StandardMaterial3D
 static var _mat_molten_belly: StandardMaterial3D
 static var _mat_mouth: StandardMaterial3D
@@ -159,14 +184,19 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 
 	_pool = pool
 	zombie_type = type
+	boss_enraged = false
 	position = spawn_pos
 	scroll_speed_ref = highway_scroll_speed
 	is_alive = true
 	is_dying = false
+	is_boss_dueling = false
 	_hit_flash_timer = 0.0
 	_is_flashing = false
 	_death_timer = 0.0
 	_shockwave_timer = 0.0
+	_boss_attack_timer = 0.0
+	_boss_attack_hit_fired = false
+	_boss_special_timer = 2.6
 	_anim_phase = randf() * TAU
 	_anim_frame_offset = randi() % 3
 	_accum_anim_delta = 0.0
@@ -217,6 +247,37 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 		_shockwave_sphere.transparency = 0.0
 
 	_configure_rig_for_type(type)
+	_update_tank_hp_bar()
+
+
+func set_boss_variant(variant: BossVariant) -> void:
+	boss_variant = variant
+	if zombie_type != ZombieType.BOSS:
+		return
+	if variant == BossVariant.COLOSSUS:
+		max_hp *= 1.15
+		hp = max_hp
+
+
+func get_boss_title() -> String:
+	match boss_variant:
+		BossVariant.THROWER:
+			return "BOSS MIOTACZ"
+		BossVariant.NECROMANCER:
+			return "BOSS NEKROMANTA"
+		_:
+			return "BOSS KOLOS"
+
+
+func _update_tank_hp_bar() -> void:
+	if _hp_bar_bg == null or _hp_bar_fill == null:
+		return
+	var show_bar := (zombie_type == ZombieType.TANK and is_alive)
+	_hp_bar_bg.visible = show_bar
+	_hp_bar_fill.visible = show_bar
+	if show_bar:
+		var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+		_hp_bar_fill.scale.x = maxf(0.01, ratio)
 
 
 func apply_damage(amount: float) -> bool:
@@ -227,8 +288,13 @@ func apply_damage(amount: float) -> bool:
 	_hit_flash_timer = HIT_FLASH_DURATION
 	_set_hit_flash(true)
 
-	# Light knockback along -Z (reduced for Tank and Boss).
-	var knockback := 0.08 if (zombie_type == ZombieType.TANK or zombie_type == ZombieType.BOSS) else 0.24
+	if zombie_type == ZombieType.TANK:
+		_update_tank_hp_bar()
+	elif zombie_type == ZombieType.BOSS and not boss_enraged and hp <= max_hp * 0.40 and hp > 0.0:
+		boss_enraged = true
+
+	# Light knockback along -Z (disabled for dueling Boss so it stays planted in the duel).
+	var knockback := 0.0 if (zombie_type == ZombieType.BOSS and is_boss_dueling) else (0.08 if (zombie_type == ZombieType.TANK or zombie_type == ZombieType.BOSS) else 0.24)
 	position.z -= knockback
 
 	if hp <= 0.0:
@@ -242,12 +308,13 @@ func kill() -> void:
 		return
 	is_alive = false
 	is_dying = true
+	is_boss_dueling = false
 	_hit_flash_timer = 0.0
 	_set_hit_flash(false)
+	_update_tank_hp_bar()
 
 	_death_duration = BOSS_DEATH_DURATION if zombie_type == ZombieType.BOSS else DEATH_LINGER_DURATION
 	_death_timer = _death_duration
-
 	if _shadow != null:
 		_shadow.visible = (zombie_type == ZombieType.BOSS)
 
@@ -261,22 +328,66 @@ func kill() -> void:
 func deactivate() -> void:
 	is_alive = false
 	is_dying = false
+	is_boss_dueling = false
+	boss_enraged = false
 	_hit_flash_timer = 0.0
 	_set_hit_flash(false)
+	_update_tank_hp_bar()
 	if _shockwave_sphere != null:
 		_shockwave_sphere.visible = false
 	if _pool != null:
 		_pool.release(self)
 
 
+func start_boss_duel() -> void:
+	if zombie_type != ZombieType.BOSS or not is_alive or is_boss_dueling:
+		return
+	is_boss_dueling = true
+	scroll_speed_ref = 0.0
+	position.z = BOSS_DUEL_Z
+	_boss_attack_timer = 0.0
+	_boss_attack_hit_fired = false
+	_boss_special_timer = 2.4
+	boss_duel_started.emit(self)
+
+
 func _process(delta: float) -> void:
 	if is_alive:
-		# Move toward player at road speed + zombie's own forward ground speed.
-		position.z += (scroll_speed_ref + move_speed) * delta
 		if _hit_flash_timer > 0.0:
 			_hit_flash_timer -= delta
 			if _hit_flash_timer <= 0.0:
 				_set_hit_flash(false)
+
+		if zombie_type == ZombieType.BOSS and is_boss_dueling:
+			position.x = lerpf(position.x, HighwayConfig.CENTER_LANE_X, 1.0 - exp(-8.0 * delta))
+			position.z = BOSS_DUEL_Z
+			var cycle_dur := BOSS_ATTACK_CYCLE_DURATION * (0.72 if boss_enraged else 1.0)
+			_boss_attack_timer += delta
+			var phase := _boss_attack_timer / cycle_dur
+			if not _boss_attack_hit_fired and phase >= BOSS_ATTACK_HIT_PHASE:
+				_boss_attack_hit_fired = true
+				boss_attack_hit.emit(self)
+			if _boss_attack_timer >= cycle_dur:
+				_boss_attack_timer -= cycle_dur
+				_boss_attack_hit_fired = false
+				phase = _boss_attack_timer / cycle_dur
+
+			_boss_special_timer -= delta
+			if _boss_special_timer <= 0.0:
+				_boss_special_timer = 2.6 if boss_enraged else 3.6
+				boss_special_attack.emit(self, int(boss_variant))
+
+			_animate_boss_attack(phase)
+			return
+
+		# Move toward player at road speed + zombie's own forward ground speed.
+		position.z += (scroll_speed_ref + move_speed) * delta
+
+		if zombie_type == ZombieType.BOSS:
+			position.x = lerpf(position.x, HighwayConfig.CENTER_LANE_X, 1.0 - exp(-4.0 * delta))
+			if position.z >= BOSS_DUEL_Z:
+				start_boss_duel()
+				return
 
 		if position.z < -55.0:
 			_accum_anim_delta = 0.0
@@ -383,6 +494,43 @@ func _animate_alive(delta: float) -> void:
 			_right_shoulder.rotation = Vector3(-0.75 - s * 0.38, 0.0, 0.20)
 			_left_leg.rotation = Vector3(-s * 0.48, 0.0, 0.0)
 			_right_leg.rotation = Vector3(s * 0.48, 0.0, 0.0)
+
+
+func _animate_boss_attack(phase: float) -> void:
+	var p := clampf(phase, 0.0, 1.0)
+	if p < 0.42:
+		# Phase 1: Wind-up & roar (raise both arms overhead, lean back).
+		var t := p / 0.42
+		var e := 1.0 - pow(1.0 - t, 2.0)
+		_hip_pivot.position.y = lerpf(0.57, 0.66, e)
+		_torso_pivot.rotation = Vector3(lerpf(0.14, -0.34, e), 0.0, 0.0)
+		_head_pivot.rotation = Vector3(lerpf(-0.06, -0.45, e), 0.0, 0.0)
+		_left_shoulder.rotation = Vector3(lerpf(-0.75, -2.35, e), 0.0, lerpf(-0.20, -0.36, e))
+		_right_shoulder.rotation = Vector3(lerpf(-0.75, -2.35, e), 0.0, lerpf(0.20, 0.36, e))
+		_left_leg.rotation = Vector3(lerpf(0.0, -0.22, e), 0.0, 0.0)
+		_right_leg.rotation = Vector3(lerpf(0.0, 0.22, e), 0.0, 0.0)
+	elif p < 0.58:
+		# Phase 2: Heavy forward slam into the squad!
+		var t := (p - 0.42) / 0.16
+		var e := t * t
+		_hip_pivot.position.y = lerpf(0.66, 0.42, e)
+		_torso_pivot.rotation = Vector3(lerpf(-0.34, 0.62, e), 0.0, 0.0)
+		_head_pivot.rotation = Vector3(lerpf(-0.45, 0.24, e), 0.0, 0.0)
+		_left_shoulder.rotation = Vector3(lerpf(-2.35, -0.30, e), 0.0, lerpf(-0.36, -0.16, e))
+		_right_shoulder.rotation = Vector3(lerpf(-2.35, -0.30, e), 0.0, lerpf(0.36, 0.16, e))
+		_left_leg.rotation = Vector3(lerpf(-0.22, -0.36, e), 0.0, 0.0)
+		_right_leg.rotation = Vector3(lerpf(0.22, 0.32, e), 0.0, 0.0)
+	else:
+		# Phase 3: Recover back to menacing ready stance for next slam.
+		var t := (p - 0.58) / 0.42
+		var e := 1.0 - pow(1.0 - t, 2.0)
+		_hip_pivot.position.y = lerpf(0.42, 0.57, e)
+		_torso_pivot.rotation = Vector3(lerpf(0.62, 0.14, e), 0.0, 0.0)
+		_head_pivot.rotation = Vector3(lerpf(0.24, -0.06, e), 0.0, 0.0)
+		_left_shoulder.rotation = Vector3(lerpf(-0.30, -0.75, e), 0.0, lerpf(-0.16, -0.20, e))
+		_right_shoulder.rotation = Vector3(lerpf(-0.30, -0.75, e), 0.0, lerpf(0.16, 0.20, e))
+		_left_leg.rotation = Vector3(lerpf(-0.36, 0.0, e), 0.0, 0.0)
+		_right_leg.rotation = Vector3(lerpf(0.32, 0.0, e), 0.0, 0.0)
 
 
 func _animate_death() -> void:
@@ -722,6 +870,25 @@ func _ensure_rig() -> void:
 	_shockwave_sphere.visible = false
 	parent_node.add_child(_shockwave_sphere)
 
+	# Lightweight 3D HP bar for Tank zombies.
+	_hp_bar_bg = MeshInstance3D.new()
+	_hp_bar_bg.name = "TankHpBg"
+	_hp_bar_bg.mesh = _mesh_hp_bg
+	_hp_bar_bg.material_override = _mat_hp_bg
+	_hp_bar_bg.position = Vector3(0.0, 2.72, 0.0)
+	_hp_bar_bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hp_bar_bg.visible = false
+	parent_node.add_child(_hp_bar_bg)
+
+	_hp_bar_fill = MeshInstance3D.new()
+	_hp_bar_fill.name = "TankHpFill"
+	_hp_bar_fill.mesh = _mesh_hp_fill
+	_hp_bar_fill.material_override = _mat_hp_fill
+	_hp_bar_fill.position = Vector3(0.0, 2.72, 0.01)
+	_hp_bar_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hp_bar_fill.visible = false
+	parent_node.add_child(_hp_bar_fill)
+
 
 func _add_mesh(parent: Node3D, node_name: String, mesh_res: Mesh, pos: Vector3, rot: Vector3, flashable: bool) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -824,7 +991,22 @@ static func _ensure_shared_cache() -> void:
 	_mesh_shockwave.radial_segments = 16
 	_mesh_shockwave.rings = 10
 
+	_mesh_hp_bg = QuadMesh.new()
+	_mesh_hp_bg.size = Vector2(1.45, 0.16)
+
+	_mesh_hp_fill = QuadMesh.new()
+	_mesh_hp_fill.size = Vector2(1.38, 0.10)
+
 	# Shared special materials.
+	_mat_hp_bg = StandardMaterial3D.new()
+	_mat_hp_bg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_hp_bg.albedo_color = Color(0.08, 0.08, 0.10, 0.85)
+	_mat_hp_bg.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+
+	_mat_hp_fill = StandardMaterial3D.new()
+	_mat_hp_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_hp_fill.albedo_color = Color(0.95, 0.28, 0.25, 1.0)
+	_mat_hp_fill.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_mat_hit_flash = StandardMaterial3D.new()
 	_mat_hit_flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat_hit_flash.albedo_color = Color(1.0, 0.42, 0.42, 1.0)

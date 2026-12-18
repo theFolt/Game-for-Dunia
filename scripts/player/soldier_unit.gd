@@ -11,6 +11,7 @@ extends Node3D
 @export var bob_frequency: float = 13.0
 
 var target_local_position: Vector3 = Vector3.ZERO
+var is_stationary: bool = false
 
 var _bob_phase: float = 0.0
 var _shield_pulse_phase: float = 0.0
@@ -180,15 +181,15 @@ func _update_procedural_animation(delta: float) -> void:
 			_muzzle_flash.visible = false
 		return
 
-	# Running / Shooting / Hit-while-moving stride
-	_bob_phase += delta * bob_frequency
-	var stride := sin(_bob_phase)
+	# Running / Shooting / Hit-while-moving stride (planted legs when stationary in Boss duel)
+	_bob_phase += delta * (3.2 if is_stationary else bob_frequency)
+	var stride := 0.0 if is_stationary else sin(_bob_phase)
 	_visual_root.position.y = absf(stride) * bob_amplitude
 
 	if _left_leg_pivot != null:
-		_left_leg_pivot.rotation.x = stride * 0.72
+		_left_leg_pivot.rotation.x = 0.08 if is_stationary else stride * 0.72
 	if _right_leg_pivot != null:
-		_right_leg_pivot.rotation.x = -stride * 0.72
+		_right_leg_pivot.rotation.x = -0.08 if is_stationary else -stride * 0.72
 
 	var target_torso_x := -0.08
 	if _anim_state == &"hit":

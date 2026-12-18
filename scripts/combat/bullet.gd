@@ -21,6 +21,7 @@ var _pool: ObjectPool
 static var _mat_normal: StandardMaterial3D
 static var _mat_pierce: StandardMaterial3D
 static var _mat_explosive: StandardMaterial3D
+static var _mat_golden: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -33,6 +34,7 @@ static func _ensure_materials() -> void:
 	_mat_normal = _make_mat(Color(1.0, 0.88, 0.28, 1.0))
 	_mat_pierce = _make_mat(Color(0.28, 0.92, 1.0, 1.0))
 	_mat_explosive = _make_mat(Color(1.0, 0.42, 0.16, 1.0))
+	_mat_golden = _make_mat(Color(1.0, 0.98, 0.45, 1.0))
 
 
 static func _make_mat(col: Color) -> StandardMaterial3D:
@@ -50,7 +52,8 @@ func activate(
 	crossfire: bool = false,
 	pierce_count: int = 0,
 	explosive: bool = false,
-	max_range_z: float = -22.0
+	max_range_z: float = -22.0,
+	golden: bool = false
 ) -> void:
 	_ensure_materials()
 	_pool = pool
@@ -75,6 +78,10 @@ func activate(
 		scale = Vector3(1.25, 1.25, 2.2)
 		if _tracer != null:
 			_tracer.material_override = _mat_pierce
+	elif golden:
+		scale = Vector3(1.35, 1.35, 1.65)
+		if _tracer != null:
+			_tracer.material_override = _mat_golden
 	elif crossfire:
 		scale = Vector3(1.5, 1.5, 1.4)
 		if _tracer != null:
