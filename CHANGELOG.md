@@ -2,6 +2,11 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.7.5-beta
+- Naprawiono krytyczny błąd startu rundy (`base_spawn_interval`), przez który w wersji Normalnej i Dev nie pojawiały się obiekty ani strzały.
+- Zastąpiono listę guzików wyboru poziomu wbudowaną klawiaturą numeryczną w grze (w trybie normalnym z blokadą do `unlocked_level`, w trybie Dev dowolny poziom do `999999`).
+- Nieskończona progresja poziomów z przyspieszającą krzywą trudności na wysokich etapach.
+
 ## v0.7.4-beta
 - Dodano automatyczne sprawdzanie aktualizacji przy uruchomieniu gry (przez GitHub Releases API) oraz przycisk **Sprawdź aktualizację** w Ustawieniach.
 - Dodano okno nowej wersji z opisem zmian, rozmiarem pliku i przyciskiem **Pobierz i zainstaluj** (otwierającym bezpośredni plik `.apk` do aktualizacji w miejscu z zachowaniem zapisu).

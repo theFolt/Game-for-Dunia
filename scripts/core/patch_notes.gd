@@ -5,6 +5,14 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.7.5-beta",
+		"notes": [
+			"Naprawiono krytyczny błąd startu poziomu (brak spawnu i strzelania w wersji Normalnej i Dev, w tym na poziomach 111/112+)",
+			"Zastąpiono siatkę przycisków wyboru poziomu wbudowaną klawiaturą numeryczną w grze (z ograniczeniem do odblokowanych poziomów w trybie normalnym oraz do 999999 w trybie Dev)",
+			"Nieskończona progresja poziomów z ciągle rosnącą krzywą trudności i gęstszymi falami na wyższych etapach",
+		],
+	},
+	{
 		"version": "v0.7.4-beta",
 		"notes": [
 			"Dodano automatyczne sprawdzanie aktualizacji przy uruchomieniu gry (z publicznego repozytorium GitHub) oraz przycisk ręcznego sprawdzenia w Ustawieniach",

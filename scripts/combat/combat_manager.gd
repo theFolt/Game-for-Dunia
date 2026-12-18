@@ -147,7 +147,7 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 	enemies_spawned_total = 0
 	enemies_cleared_total = 0
 	var run_dur := _level_cfg.target_distance / maxf(1.0, _highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED)
-	var avg_interval := maxf(min_spawn_interval, _level_cfg.spawn_interval * 0.85)
+	var avg_interval := maxf(min_spawn_interval, _level_cfg.base_spawn_interval * 0.85)
 	var est_packs := maxi(1, int(round(run_dur / maxf(0.4, avg_interval))))
 	var est_pack_size := 3.0 + _level_cfg.difficulty * 0.8
 	expected_total_enemies = maxi(5, int(round(float(est_packs) * est_pack_size)) + (1 if _level_cfg.has_boss else 0))

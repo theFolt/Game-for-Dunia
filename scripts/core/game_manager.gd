@@ -1021,23 +1021,224 @@ func _rebuild_missions_ui() -> void:
 		missions_list_vbox.add_child(row)
 
 
-func _rebuild_level_grid() -> void:
-	if level_grid == null or save_manager == null:
-		return
-	for child in level_grid.get_children():
-		child.queue_free()
+var _lvl_keypad_root: VBoxContainer
+var _lvl_limit_label: Label
+var _lvl_input_label: Label
+var _lvl_preview_label: Label
+var _lvl_error_label: Label
+var _lvl_input_str: String = "1"
+var _lvl_replace_on_digit: bool = true
 
-	var max_lvl := maxi(100, save_manager.selected_level + 10) if save_manager.dev_mode else save_manager.unlocked_level
-	var start_lvl := 1 if save_manager.dev_mode else maxi(1, max_lvl - 19)
-	for lvl in range(start_lvl, max_lvl + 1):
+
+func _rebuild_level_grid() -> void:
+	if level_select_panel == null or save_manager == null:
+		return
+	if level_grid != null and level_grid.get_parent() != null:
+		(level_grid.get_parent() as Control).visible = false
+	_ensure_level_keypad_ui()
+	_lvl_input_str = str(maxi(1, save_manager.selected_level))
+	_lvl_replace_on_digit = true
+	if _lvl_error_label != null:
+		_lvl_error_label.visible = false
+	_refresh_level_keypad_display()
+
+
+func _ensure_level_keypad_ui() -> void:
+	if _lvl_keypad_root != null:
+		return
+	var card_vbox := level_select_panel.get_node_or_null("Center/Card/VBox") as VBoxContainer
+	if card_vbox == null:
+		return
+
+	_lvl_keypad_root = VBoxContainer.new()
+	_lvl_keypad_root.name = "LevelKeypadRoot"
+	_lvl_keypad_root.add_theme_constant_override("separation", 16)
+	card_vbox.add_child(_lvl_keypad_root)
+
+	var close_btn := card_vbox.get_node_or_null("BtnCloseLevelGrid")
+	if close_btn != null:
+		card_vbox.move_child(_lvl_keypad_root, close_btn.get_index())
+
+	_lvl_limit_label = Label.new()
+	_lvl_limit_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lvl_limit_label.add_theme_font_size_override("font_size", 24)
+	_lvl_limit_label.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, 1.0))
+	_lvl_keypad_root.add_child(_lvl_limit_label)
+
+	var display_box := PanelContainer.new()
+	var box_style := StyleBoxFlat.new()
+	box_style.bg_color = Color(0.035, 0.055, 0.10, 0.96)
+	box_style.border_color = Color(0.22, 0.72, 1.0, 0.85)
+	box_style.set_border_width_all(3)
+	box_style.set_corner_radius_all(14)
+	box_style.set_content_margin_all(18)
+	display_box.add_theme_stylebox_override("panel", box_style)
+	_lvl_keypad_root.add_child(display_box)
+
+	var display_vbox := VBoxContainer.new()
+	display_vbox.add_theme_constant_override("separation", 4)
+	display_box.add_child(display_vbox)
+
+	_lvl_input_label = Label.new()
+	_lvl_input_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lvl_input_label.add_theme_font_size_override("font_size", 54)
+	_lvl_input_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.35, 1.0))
+	display_vbox.add_child(_lvl_input_label)
+
+	_lvl_preview_label = Label.new()
+	_lvl_preview_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lvl_preview_label.add_theme_font_size_override("font_size", 22)
+	display_vbox.add_child(_lvl_preview_label)
+
+	_lvl_error_label = Label.new()
+	_lvl_error_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lvl_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lvl_error_label.add_theme_font_size_override("font_size", 22)
+	_lvl_error_label.add_theme_color_override("font_color", Color(1.0, 0.34, 0.34, 1.0))
+	_lvl_error_label.visible = false
+	_lvl_keypad_root.add_child(_lvl_error_label)
+
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	_lvl_keypad_root.add_child(grid)
+
+	var keys: Array[String] = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"]
+	for k in keys:
 		var btn := Button.new()
-		btn.custom_minimum_size = Vector2(160, 86)
-		btn.add_theme_font_size_override("font_size", 28)
-		var tag := " ☠" if (lvl % 5 == 0) else ""
-		btn.text = "LVL %d%s" % [lvl, tag]
-		var target_lvl := lvl
-		btn.pressed.connect(func() -> void: _on_pick_level_from_grid(target_lvl))
-		level_grid.add_child(btn)
+		btn.custom_minimum_size = Vector2(215, 90)
+		btn.add_theme_font_size_override("font_size", 34)
+		btn.text = k
+		var key_val: String = k
+		btn.pressed.connect(func() -> void: _on_level_keypad_key(key_val))
+		grid.add_child(btn)
+
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 14)
+	_lvl_keypad_root.add_child(action_row)
+
+	var btn_max := Button.new()
+	btn_max.custom_minimum_size = Vector2(180, 84)
+	btn_max.add_theme_font_size_override("font_size", 28)
+	btn_max.text = "MAX"
+	btn_max.pressed.connect(_on_level_keypad_max_pressed)
+	action_row.add_child(btn_max)
+
+	var btn_confirm := Button.new()
+	btn_confirm.custom_minimum_size = Vector2(0, 84)
+	btn_confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_confirm.add_theme_font_size_override("font_size", 32)
+	btn_confirm.text = "ZATWIERDŹ"
+	var ok_style := StyleBoxFlat.new()
+	ok_style.bg_color = Color(0.10, 0.72, 0.40, 1.0)
+	ok_style.set_corner_radius_all(12)
+	btn_confirm.add_theme_stylebox_override("normal", ok_style)
+	btn_confirm.pressed.connect(_on_level_keypad_confirm_pressed)
+	action_row.add_child(btn_confirm)
+
+
+func _on_level_keypad_key(key_val: String) -> void:
+	_click()
+	if _lvl_error_label != null:
+		_lvl_error_label.visible = false
+	match key_val:
+		"C":
+			_lvl_input_str = ""
+			_lvl_replace_on_digit = false
+		"⌫":
+			_lvl_replace_on_digit = false
+			if _lvl_input_str.length() > 0:
+				_lvl_input_str = _lvl_input_str.substr(0, _lvl_input_str.length() - 1)
+		_:
+			if _lvl_replace_on_digit:
+				_lvl_input_str = ""
+				_lvl_replace_on_digit = false
+			if _lvl_input_str == "0":
+				_lvl_input_str = key_val
+			elif _lvl_input_str.length() < 6:
+				_lvl_input_str += key_val
+	_refresh_level_keypad_display()
+
+
+func _on_level_keypad_max_pressed() -> void:
+	_click()
+	if save_manager == null:
+		return
+	if _lvl_error_label != null:
+		_lvl_error_label.visible = false
+	_lvl_replace_on_digit = false
+	if save_manager.dev_mode:
+		_lvl_input_str = "999999"
+	else:
+		_lvl_input_str = str(maxi(1, save_manager.unlocked_level))
+	_refresh_level_keypad_display()
+
+
+func _on_level_keypad_confirm_pressed() -> void:
+	if save_manager == null:
+		return
+	var lvl := int(_lvl_input_str) if not _lvl_input_str.is_empty() else 0
+	if lvl < 1:
+		_click()
+		if _lvl_error_label != null:
+			_lvl_error_label.text = "Wpisz numer poziomu (minimum 1)."
+			_lvl_error_label.visible = true
+		return
+	if not save_manager.dev_mode and lvl > save_manager.unlocked_level:
+		_click()
+		if _lvl_error_label != null:
+			_lvl_error_label.text = "Poziom %d jest jeszcze zablokowany! Maksymalny: %d." % [lvl, save_manager.unlocked_level]
+			_lvl_error_label.visible = true
+		return
+	_on_pick_level_from_grid(lvl)
+
+
+func _refresh_level_keypad_display() -> void:
+	if save_manager == null:
+		return
+	if _lvl_limit_label != null:
+		if save_manager.dev_mode:
+			_lvl_limit_label.text = "TRYB DEV: Wpisz dowolny poziom (1 – 999999)"
+		else:
+			_lvl_limit_label.text = "Odblokowane poziomy: 1 – %d" % save_manager.unlocked_level
+
+	if _lvl_input_label != null:
+		_lvl_input_label.text = _lvl_input_str if not _lvl_input_str.is_empty() else "—"
+
+	if _lvl_preview_label != null:
+		var lvl := int(_lvl_input_str) if not _lvl_input_str.is_empty() else 0
+		if lvl < 1:
+			_lvl_preview_label.text = "Wpisz numer poziomu na klawiaturze"
+			_lvl_preview_label.add_theme_color_override("font_color", Color(0.7, 0.78, 0.9, 1.0))
+		elif not save_manager.dev_mode and lvl > save_manager.unlocked_level:
+			_lvl_preview_label.text = "Zablokowany (max odblokowany: %d)" % save_manager.unlocked_level
+			_lvl_preview_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.38, 1.0))
+		else:
+			var biome := BiomeConfig.get_biome_name(BiomeConfig.get_biome_for_level(lvl))
+			var boss := "  •  ☠ POZIOM BOSSA!" if (lvl % 5 == 0) else ""
+			_lvl_preview_label.text = "%s%s" % [biome, boss]
+			_lvl_preview_label.add_theme_color_override("font_color", Color(0.42, 0.95, 0.65, 1.0) if (lvl % 5 != 0) else Color(1.0, 0.55, 0.42, 1.0))
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if level_select_panel == null or not level_select_panel.visible:
+		return
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var k := (event as InputEventKey).keycode
+		if k >= KEY_0 and k <= KEY_9:
+			_on_level_keypad_key(str(k - KEY_0))
+			get_viewport().set_input_as_handled()
+		elif k >= KEY_KP_0 and k <= KEY_KP_9:
+			_on_level_keypad_key(str(k - KEY_KP_0))
+			get_viewport().set_input_as_handled()
+		elif k == KEY_BACKSPACE:
+			_on_level_keypad_key("⌫")
+			get_viewport().set_input_as_handled()
+		elif k == KEY_ENTER or k == KEY_KP_ENTER:
+			_on_level_keypad_confirm_pressed()
+			get_viewport().set_input_as_handled()
 
 
 # --- Button Callbacks ---

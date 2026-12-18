@@ -54,12 +54,12 @@ static func get_level(level_id_in: int) -> LevelConfig:
 
 	var step := float(cfg.level_id - 1)
 
-	# Very slow, approachable difficulty ramp across infinite levels
-	cfg.difficulty = 0.75 + step * 0.045
+	# Very slow early ramp, then continuously accelerating difficulty across infinite levels
+	cfg.difficulty = 0.75 + step * 0.045 + pow(maxf(0.0, step - 25.0), 1.25) * 0.012
 	cfg.target_distance = 120.0 + minf(step * 8.0, 240.0) + rng.randf_range(-5.0, 10.0)
 	cfg.target_distance = roundf(cfg.target_distance / 10.0) * 10.0
 	cfg.scroll_speed = 6.8 + minf(step * 0.08, 2.8)
-	cfg.base_spawn_interval = maxf(0.65, 1.55 - step * 0.020)
+	cfg.base_spawn_interval = maxf(0.42, 1.55 - step * 0.018)
 
 	cfg.gate_interval = maxf(4.6, 6.2 - minf(step * 0.04, 1.4)) + rng.randf_range(-0.25, 0.25)
 	cfg.giant_interval = maxf(13.0, 18.0 - minf(step * 0.10, 4.5)) + rng.randf_range(-0.6, 0.6)
