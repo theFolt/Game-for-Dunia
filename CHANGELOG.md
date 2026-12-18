@@ -2,6 +2,11 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.7.2-beta
+- Wzbogacono biomy o szczegółowe obiekty 3D (kaniony, kaktusy, lodowce, ośnieżone sosny, jeziora kwasu, silosy, rzeki lawy i iglice) oraz lekkie cząsteczki pogody.
+- Po wyjściu z Trybu Dev wszystkie kupione w nim ulepszenia i poziom wracają do stanu sprzed jego włączenia.
+- Naprawiono przeskakiwanie tła po zakupie ulepszeń lub odebraniu nagrody z misji.
+
 ## v0.7.1-beta
 - Dodano ukryty Tryb Deweloperski (nielimitowane złoto, wszystkie bronie i swobodny wybór poziomu) z opcją powrotu do wersji normalnej.
 

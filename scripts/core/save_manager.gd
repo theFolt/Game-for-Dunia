@@ -53,6 +53,7 @@ var fps_limit: int = 60 # Allowed: 30, 45, 60, 0 (Unlimited)
 var selected_weapon: int = 0 # 0=Karabin, 1=Strzelba (Lvl 5), 2=Laser (Lvl 10)
 var tutorial_seen: bool = false
 var dev_mode: bool = false
+var dev_backup: Dictionary = {}
 
 const DEV_PASSCODE: String = "7784"
 
@@ -174,8 +175,31 @@ func buy_upgrade(upgrade_key: String) -> bool:
 
 
 func set_dev_mode(enabled: bool) -> void:
-	dev_mode = enabled
-	if not dev_mode:
+	if enabled:
+		if not dev_mode:
+			dev_backup = {
+				"selected_level": selected_level,
+				"unlocked_level": unlocked_level,
+				"total_gold": total_gold,
+				"upgrade_start_squad": upgrade_start_squad,
+				"upgrade_damage": upgrade_damage,
+				"upgrade_range": upgrade_range,
+				"upgrade_gold_value": upgrade_gold_value,
+				"selected_weapon": selected_weapon,
+			}
+		dev_mode = true
+	else:
+		dev_mode = false
+		if not dev_backup.is_empty():
+			selected_level = maxi(1, int(dev_backup.get("selected_level", selected_level)))
+			unlocked_level = maxi(1, int(dev_backup.get("unlocked_level", unlocked_level)))
+			total_gold = maxi(0, int(dev_backup.get("total_gold", total_gold)))
+			upgrade_start_squad = maxi(0, int(dev_backup.get("upgrade_start_squad", upgrade_start_squad)))
+			upgrade_damage = maxi(0, int(dev_backup.get("upgrade_damage", upgrade_damage)))
+			upgrade_range = maxi(0, int(dev_backup.get("upgrade_range", upgrade_range)))
+			upgrade_gold_value = maxi(0, int(dev_backup.get("upgrade_gold_value", upgrade_gold_value)))
+			selected_weapon = clampi(int(dev_backup.get("selected_weapon", 0)), 0, 2)
+			dev_backup = {}
 		selected_level = clampi(selected_level, 1, unlocked_level)
 		if not is_weapon_unlocked(selected_weapon):
 			selected_weapon = 0
@@ -255,6 +279,7 @@ func _build_payload() -> Dictionary:
 		"selected_weapon": selected_weapon,
 		"tutorial_seen": tutorial_seen,
 		"dev_mode": dev_mode,
+		"dev_backup": dev_backup,
 	}
 
 
@@ -263,6 +288,8 @@ func _apply_payload(d: Dictionary) -> void:
 	total_gold = maxi(0, int(d.get("total_gold", 0)))
 	unlocked_level = maxi(1, int(d.get("unlocked_level", 1)))
 	dev_mode = bool(d.get("dev_mode", false))
+	var raw_backup = d.get("dev_backup", {})
+	dev_backup = raw_backup if typeof(raw_backup) == TYPE_DICTIONARY else {}
 	if dev_mode:
 		selected_level = maxi(1, int(d.get("selected_level", 1)))
 	else:

@@ -26,6 +26,8 @@ const BIOME_COUNT := 5
 var current_biome_id: int = 0
 
 var _geometry_root: Node3D
+var _biome_props_root: Node3D
+var _built_biome_props_id: int = -1
 var _building_slots: Array[Dictionary] = []
 var _flank_strips: Array[MeshInstance3D] = []
 var _road_deck: MeshInstance3D
@@ -69,12 +71,15 @@ func _ready() -> void:
 
 
 func set_biome(biome_id: int) -> void:
-	current_biome_id = clampi(biome_id, 0, BIOME_COUNT - 1)
+	var target_biome := clampi(biome_id, 0, BIOME_COUNT - 1)
+	var changed := (target_biome != current_biome_id)
+	current_biome_id = target_biome
 	if not is_inside_tree() or _geometry_root == null:
 		return
 	_ensure_shared_materials()
 	_apply_biome_materials()
-	randomize_details()
+	if changed:
+		randomize_details()
 
 
 static func _ensure_shared_materials() -> void:
@@ -244,10 +249,16 @@ func _rebuild_geometry() -> void:
 	_line_meshes.clear()
 	_support_meshes.clear()
 	_road_deck = null
+	_biome_props_root = null
+	_built_biome_props_id = -1
 
 	_geometry_root = Node3D.new()
 	_geometry_root.name = "Geometry"
 	add_child(_geometry_root)
+
+	_biome_props_root = Node3D.new()
+	_biome_props_root.name = "BiomeProps"
+	_geometry_root.add_child(_biome_props_root)
 
 	var seg_len := HighwayConfig.SEGMENT_LENGTH
 	var road_w := HighwayConfig.TOTAL_ROAD_WIDTH
@@ -353,6 +364,46 @@ func _apply_biome_materials() -> void:
 		else:
 			strip.visible = true
 			strip.material_override = flank_mat
+
+	_update_biome_scenery()
+
+
+func _update_biome_scenery() -> void:
+	var is_city := (current_biome_id == 0)
+	for slot in _building_slots:
+		var root := slot.get("root") as Node3D
+		if root != null and is_instance_valid(root):
+			root.visible = is_city
+
+	if _biome_props_root == null or not is_instance_valid(_biome_props_root):
+		return
+
+	if is_city:
+		_clear_biome_props()
+		_biome_props_root.visible = false
+		_built_biome_props_id = -1
+		return
+
+	_biome_props_root.visible = true
+	if _built_biome_props_id == current_biome_id:
+		return
+
+	_clear_biome_props()
+	var seg_len := HighwayConfig.SEGMENT_LENGTH
+	var half_road_w := HighwayConfig.TOTAL_ROAD_WIDTH * 0.5
+	if current_biome_id == 1 or current_biome_id == 2:
+		BiomeSceneryDesertArctic.build_props(_biome_props_root, current_biome_id, seg_len, half_road_w)
+	elif current_biome_id == 3 or current_biome_id == 4:
+		BiomeSceneryToxicVolcanic.build_props(_biome_props_root, current_biome_id, seg_len, half_road_w)
+	_built_biome_props_id = current_biome_id
+
+
+func _clear_biome_props() -> void:
+	if _biome_props_root == null or not is_instance_valid(_biome_props_root):
+		return
+	for child in _biome_props_root.get_children():
+		_biome_props_root.remove_child(child)
+		child.queue_free()
 
 
 func _build_city_skyline() -> void:
@@ -477,21 +528,14 @@ func randomize_details() -> void:
 			deb.visible = randf() < 0.65
 			deb.position.z = randf_range(-7.5, 7.5)
 
-	if _building_mats.is_empty():
+	if _building_mats.is_empty() or current_biome_id != 0:
 		return
 
 	for slot in _building_slots:
-		match current_biome_id:
-			1:
-				_randomize_desert_slot(slot)
-			2:
-				_randomize_arctic_slot(slot)
-			3:
-				_randomize_toxic_slot(slot)
-			4:
-				_randomize_volcanic_slot(slot)
-			_:
-				_randomize_city_slot(slot)
+		var root := slot.get("root") as Node3D
+		if root == null or not is_instance_valid(root) or not root.visible:
+			continue
+		_randomize_city_slot(slot)
 
 
 func _randomize_city_slot(slot: Dictionary) -> void:

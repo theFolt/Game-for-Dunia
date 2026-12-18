@@ -793,9 +793,9 @@ func _refresh_menu_ui() -> void:
 	var cfg := LevelConfig.get_level(save_manager.selected_level)
 
 	if state == GameState.MENU:
-		if highway != null:
+		if highway != null and highway.current_biome_id != cfg.biome_id:
 			highway.set_biome(cfg.biome_id)
-		if day_night_cycle != null:
+		if day_night_cycle != null and day_night_cycle.current_biome_id != cfg.biome_id:
 			day_night_cycle.set_biome(cfg.biome_id)
 
 	if menu_gold_label != null:
@@ -1525,4 +1525,6 @@ func _on_btn_exit_dev_pressed() -> void:
 	_click()
 	if save_manager != null:
 		save_manager.set_dev_mode(false)
+		if squad != null and squad.formation != null:
+			squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
 	_refresh_menu_ui()

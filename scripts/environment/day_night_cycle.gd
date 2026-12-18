@@ -70,16 +70,110 @@ const KEYFRAMES: Array[Dictionary] = [
 
 const UPDATE_INTERVAL: float = 0.1
 var _accum: float = 0.0
+var _weather_particles: CPUParticles3D
 
 
 func _ready() -> void:
 	time_of_day = fposmod(start_time_of_day, 1.0)
+	_init_weather_particles()
+	_update_weather_particles(current_biome_id)
 	_apply_cycle(time_of_day)
 
 
 func set_biome(biome_id: int) -> void:
 	current_biome_id = biome_id
+	_update_weather_particles(biome_id)
 	_apply_cycle(time_of_day)
+
+
+func _init_weather_particles() -> void:
+	if _weather_particles != null:
+		return
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.16, 0.16)
+	quad.material = mat
+
+	_weather_particles = CPUParticles3D.new()
+	_weather_particles.name = "BiomeWeatherParticles"
+	_weather_particles.amount = 28
+	_weather_particles.fixed_fps = 30
+	_weather_particles.lifetime = 3.5
+	_weather_particles.preprocess = 1.5
+	_weather_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_weather_particles.position = Vector3(0.0, 5.5, -14.0)
+	_weather_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_weather_particles.emission_box_extents = Vector3(11.0, 4.0, 10.0)
+	_weather_particles.mesh = quad
+	_weather_particles.emitting = true
+	add_child(_weather_particles)
+
+
+func _update_weather_particles(biome_id: int) -> void:
+	if _weather_particles == null:
+		return
+	match biome_id:
+		1: # Desert: warm blowing sandstorm
+			_weather_particles.amount = 28
+			_weather_particles.lifetime = 2.6
+			_weather_particles.color = Color(0.92, 0.76, 0.48, 0.45)
+			_weather_particles.direction = Vector3(1.0, -0.1, 0.6)
+			_weather_particles.spread = 22.0
+			_weather_particles.gravity = Vector3(1.5, -0.35, 1.2)
+			_weather_particles.initial_velocity_min = 4.5
+			_weather_particles.initial_velocity_max = 7.5
+			_weather_particles.scale_amount_min = 0.5
+			_weather_particles.scale_amount_max = 0.95
+		2: # Arctic: falling white/cyan snowflakes
+			_weather_particles.amount = 28
+			_weather_particles.lifetime = 3.8
+			_weather_particles.color = Color(0.86, 0.96, 1.0, 0.72)
+			_weather_particles.direction = Vector3(0.15, -1.0, 0.35)
+			_weather_particles.spread = 30.0
+			_weather_particles.gravity = Vector3(0.2, -1.2, 0.4)
+			_weather_particles.initial_velocity_min = 1.2
+			_weather_particles.initial_velocity_max = 2.4
+			_weather_particles.scale_amount_min = 0.7
+			_weather_particles.scale_amount_max = 1.25
+		3: # Toxic: rising/floating glowing toxic-green spores
+			_weather_particles.amount = 24
+			_weather_particles.lifetime = 3.6
+			_weather_particles.color = Color(0.45, 1.0, 0.35, 0.68)
+			_weather_particles.direction = Vector3(0.0, 1.0, 0.2)
+			_weather_particles.spread = 50.0
+			_weather_particles.gravity = Vector3(0.0, 0.45, 0.0)
+			_weather_particles.initial_velocity_min = 0.5
+			_weather_particles.initial_velocity_max = 1.3
+			_weather_particles.scale_amount_min = 0.65
+			_weather_particles.scale_amount_max = 1.2
+		4: # Volcanic: rising glowing orange-red fire embers
+			_weather_particles.amount = 28
+			_weather_particles.lifetime = 2.8
+			_weather_particles.color = Color(1.0, 0.42, 0.12, 0.82)
+			_weather_particles.direction = Vector3(0.0, 1.0, 0.25)
+			_weather_particles.spread = 38.0
+			_weather_particles.gravity = Vector3(0.1, 1.1, 0.3)
+			_weather_particles.initial_velocity_min = 1.4
+			_weather_particles.initial_velocity_max = 2.8
+			_weather_particles.scale_amount_min = 0.55
+			_weather_particles.scale_amount_max = 1.1
+		_: # Biome 0 (Ruined City) & fallback: subtle grey ash/dust motes
+			_weather_particles.amount = 16
+			_weather_particles.lifetime = 4.0
+			_weather_particles.color = Color(0.72, 0.72, 0.75, 0.38)
+			_weather_particles.direction = Vector3(-0.3, -0.5, 0.8)
+			_weather_particles.spread = 45.0
+			_weather_particles.gravity = Vector3(0.0, -0.25, 0.3)
+			_weather_particles.initial_velocity_min = 0.6
+			_weather_particles.initial_velocity_max = 1.4
+			_weather_particles.scale_amount_min = 0.55
+			_weather_particles.scale_amount_max = 1.0
 
 
 func _process(delta: float) -> void:

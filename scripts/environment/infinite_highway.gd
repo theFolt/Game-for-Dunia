@@ -25,7 +25,10 @@ func _ready() -> void:
 
 
 func set_biome(biome_id: int) -> void:
-	current_biome_id = clampi(biome_id, 0, HighwaySegment.BIOME_COUNT - 1)
+	var target_biome := clampi(biome_id, 0, HighwaySegment.BIOME_COUNT - 1)
+	if target_biome == current_biome_id and not _segments.is_empty():
+		return
+	current_biome_id = target_biome
 	for segment in _segments:
 		if is_instance_valid(segment):
 			segment.set_biome(current_biome_id)
