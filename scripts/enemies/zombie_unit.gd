@@ -45,8 +45,8 @@ const SHOCKWAVE_DURATION: float = 0.32
 const BOSS_DUEL_Z: float = -3.4
 const BOSS_ATTACK_CYCLE_DURATION: float = 1.45
 const BOSS_ATTACK_HIT_PHASE: float = 0.50
-const SPITTER_STOP_Z: float = -18.0
-const SPITTER_ATTACK_INTERVAL: float = 2.6
+const SPITTER_STOP_Z: float = -12.5
+const SPITTER_ATTACK_INTERVAL: float = 4.8
 
 var zombie_type: ZombieType = ZombieType.BASIC
 var boss_variant: BossVariant = BossVariant.COLOSSUS
@@ -238,8 +238,8 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 	_shockwave_timer = 0.0
 	_boss_attack_timer = 0.0
 	_boss_attack_hit_fired = false
-	_boss_special_timer = 2.6
-	_spitter_attack_timer = 1.2
+	_boss_special_timer = 3.2
+	_spitter_attack_timer = 2.2
 	_is_spitter_stopped = false
 	_anim_phase = randf() * TAU
 	_anim_frame_offset = randi() % 3
@@ -435,7 +435,7 @@ func start_boss_duel() -> void:
 	position.z = BOSS_DUEL_Z
 	_boss_attack_timer = 0.0
 	_boss_attack_hit_fired = false
-	_boss_special_timer = 2.4
+	_boss_special_timer = 3.2
 	boss_duel_started.emit(self)
 
 
@@ -462,7 +462,7 @@ func _process(delta: float) -> void:
 
 			_boss_special_timer -= delta
 			if _boss_special_timer <= 0.0:
-				_boss_special_timer = 2.6 if boss_enraged else 3.6
+				_boss_special_timer = 3.6 if boss_enraged else 4.8
 				boss_special_attack.emit(self, int(boss_variant))
 
 			_animate_boss_attack(phase)

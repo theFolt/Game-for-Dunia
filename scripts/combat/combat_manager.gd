@@ -83,6 +83,7 @@ var _slow_timer: float = 0.0
 var _boost_timer: float = 0.0
 
 var _lane_hazards: Array[Dictionary] = []
+var _spitter_hazard_cooldown: float = 0.0
 var _hazard_mesh: PlaneMesh
 var _hazard_mat: StandardMaterial3D
 
@@ -152,6 +153,7 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 	is_boss_dueling = false
 	boss_rush_wave = 1 if (_level_cfg != null and _level_cfg.get("is_boss_rush") == true) else 0
 	_boss_rush_respawn_timer = 0.8 if boss_rush_wave > 0 else -1.0
+	_spitter_hazard_cooldown = 0.0
 	_clear_lane_hazards()
 	if _squad != null and _squad.formation != null:
 		for s in _squad.formation.get_soldiers():
@@ -270,9 +272,12 @@ func _register_spawned_zombie(zombie: ZombieUnit) -> void:
 
 
 func _on_spitter_attack(lane: int) -> void:
-	if not is_combat_active:
+	if not is_combat_active or _spitter_hazard_cooldown > 0.0:
 		return
-	_spawn_lane_hazard(clampi(lane, 0, 2) as HighwayConfig.Lane, 1.35)
+	if _lane_hazards.size() >= 1:
+		return
+	_spitter_hazard_cooldown = 2.8
+	_spawn_lane_hazard(clampi(lane, 0, 2) as HighwayConfig.Lane, 1.55)
 
 
 func _on_carrier_died(pos: Vector3) -> void:
@@ -380,6 +385,13 @@ func _on_boss_special_attack(boss: ZombieUnit, variant: int) -> void:
 
 
 func _spawn_lane_hazard(lane: HighwayConfig.Lane, duration: float) -> void:
+	if _lane_hazards.size() >= 2:
+		return
+	var lane_x := HighwayConfig.get_lane_center_x(lane)
+	for existing in _lane_hazards:
+		if absf(float(existing.get("lane_x", 999.0)) - lane_x) < 0.5:
+			return
+
 	if _hazard_mesh == null:
 		_hazard_mesh = PlaneMesh.new()
 		_hazard_mesh.size = Vector2(3.35, 7.6)
@@ -388,7 +400,6 @@ func _spawn_lane_hazard(lane: HighwayConfig.Lane, duration: float) -> void:
 		_hazard_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_hazard_mat.albedo_color = Color(1.0, 0.14, 0.12, 0.45)
 
-	var lane_x := HighwayConfig.get_lane_center_x(lane)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _hazard_mesh
 	mi.material_override = _hazard_mat
@@ -480,6 +491,8 @@ func _process(delta: float) -> void:
 		_slow_timer = maxf(0.0, _slow_timer - delta)
 	if _boost_timer > 0.0:
 		_boost_timer = maxf(0.0, _boost_timer - delta)
+	if _spitter_hazard_cooldown > 0.0:
+		_spitter_hazard_cooldown = maxf(0.0, _spitter_hazard_cooldown - delta)
 	if _boss_rush_respawn_timer > 0.0:
 		_boss_rush_respawn_timer -= delta
 		if _boss_rush_respawn_timer <= 0.0:
@@ -563,7 +576,7 @@ func _pick_zombie_type() -> ZombieUnit.ZombieType:
 	var tank_chance := minf(0.14, 0.05 + float(lvl - 6) * 0.005)
 	var exploder_chance := minf(0.16, 0.09 + float(lvl - 4) * 0.004)
 	var shield_chance := 0.10 if lvl >= 3 else 0.0
-	var spitter_chance := 0.09 if lvl >= 5 else 0.0
+	var spitter_chance := 0.05 if lvl >= 5 else 0.0
 	var carrier_chance := 0.08 if lvl >= 7 else 0.0
 
 	var acc := tank_chance

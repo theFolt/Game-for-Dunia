@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.2-beta",
+		"notes": [
+			"Znacznie ograniczono częstotliwość czerwonych pól zagrożenia pod graczem (globalny cooldown ataków Plujki, dłuższy czas na reakcję i rzadszy spawn Plujek)",
+			"Plujki zatrzymują się bliżej oddziału (-12.5m zamiast -18m), dzięki czemu każda broń (w tym Strzelba) może je dosięgnąć",
+			"Czerwone pola nie mogą już pokryć wszystkich 3 pasów jednocześnie ani nakładać się na ten sam pas (zawsze zostaje min. 1 bezpieczny pas)",
+			"Zbalansowano odstępy między specjalnymi atakami strefowymi Bossów",
+		],
+	},
+	{
 		"version": "v0.8.1-beta",
 		"notes": [
 			"Ulepszona grafika 3D pól na ziemi (strefy przyspieszenia oraz kałuże kwasu, lawy i lodu)",
