@@ -2,6 +2,12 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.1-beta
+- Ulepszona grafika 3D pól na ziemi (strefy przyspieszenia oraz kałuże kwasu, lawy i lodu).
+- Zamiast bramki z bronią pojawia się teraz obracający się model 3D konkretnej broni do zebrania.
+- Pola na ziemi nie mogą już na siebie nachodzić.
+- Bardziej szczegółowe skiny oddziału (ekwipunek, gogle, szale, pancerz i elementy cybernetyczne).
+
 ## v0.8.0-beta
 - Wydłużono wszystkie poziomy 1.2×, a od 3. poziomu co piąty poziom (3, 8, 13, 18...) jest 2× dłuższy.
 - Zbalansowano istniejące bronie (Strzelba, Laser) oraz dodano 3 nowe (Granatnik, Łuk Elektryczny, Minigun) jako taktyczne alternatywy zbliżone siłą do Karabinu.

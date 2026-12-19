@@ -9,7 +9,7 @@ enum GateType {
 	ADD_SOLDIERS,
 	MULTIPLY_SOLDIERS,
 	FIRE_RATE_BOOST,
-	WEAPON_SWAP,
+	WEAPON_SWAP, ## Deprecated: replaced by PowerUpCrate.PowerUpType.WEAPON_PICKUP
 }
 
 @export var gate_half_width: float = 1.55
@@ -37,7 +37,6 @@ static var _mat_blue: StandardMaterial3D
 static var _mat_red: StandardMaterial3D
 static var _mat_green: StandardMaterial3D
 static var _mat_gold: StandardMaterial3D
-static var _mat_weapon: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -58,7 +57,6 @@ static func _ensure_shared_materials() -> void:
 	_mat_red = _make_panel_mat(Color(0.95, 0.22, 0.26, 0.54))
 	_mat_green = _make_panel_mat(Color(0.22, 0.92, 0.62, 0.50))
 	_mat_gold = _make_panel_mat(Color(1.0, 0.74, 0.16, 0.52))
-	_mat_weapon = _make_panel_mat(Color(0.76, 0.28, 1.0, 0.54))
 
 
 static func _make_panel_mat(col: Color) -> StandardMaterial3D:
@@ -139,8 +137,6 @@ func is_positive() -> bool:
 			return value >= 2
 		GateType.FIRE_RATE_BOOST:
 			return true
-		GateType.WEAPON_SWAP:
-			return true
 	return true
 
 
@@ -181,9 +177,6 @@ func _refresh_visuals() -> void:
 		GateType.FIRE_RATE_BOOST:
 			_label.text = "+%d%%\nOGIEŃ" % value
 			target_mat = _mat_gold
-		GateType.WEAPON_SWAP:
-			_label.text = "BROŃ:\n%s" % get_weapon_short_name(value)
-			target_mat = _mat_weapon
 
 	if _panel_mesh != null:
 		_panel_mesh.material_override = target_mat

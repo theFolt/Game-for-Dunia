@@ -1295,6 +1295,17 @@ func _resolve_lane_object_interactions(delta: float) -> void:
 				_trigger_game_over()
 				return
 
+	# 11. 3D Rotating Weapon Pickups
+	if _spawner.has_method("resolve_squad_weapon_pickups"):
+		var picked_weapons := _spawner.resolve_squad_weapon_pickups(sx, sz, squad_half_w)
+		for wp in picked_weapons:
+			_weapon_type = clampi(wp.weapon_id, 0, 5)
+			var w_name := PowerUpCrate.get_weapon_short_name(_weapon_type)
+			FloatingPopup.spawn(self, wp.position, "BROŃ: %s!" % w_name, Color(0.75, 0.42, 1.0, 1.0), 96)
+			if _audio != null:
+				_audio.play("powerup", -3.0, 0.08, 50)
+				_audio.vibrate(30)
+
 
 func _apply_powerup(crate: PowerUpCrate) -> void:
 	match crate.powerup_type:
@@ -1332,12 +1343,6 @@ func _apply_gate_effect(gate: ModifierGate) -> void:
 		ModifierGate.GateType.FIRE_RATE_BOOST:
 			_fire_rate_mult = minf(2.6, _fire_rate_mult + float(gate.value) / 100.0)
 			FloatingPopup.spawn(self, gate.position, "+%d%% OGIEŃ!" % gate.value, Color(1.0, 0.82, 0.22, 1.0), 90)
-		ModifierGate.GateType.WEAPON_SWAP:
-			_weapon_type = clampi(gate.value, 0, 5)
-			var w_name := gate.get_weapon_short_name(_weapon_type)
-			FloatingPopup.spawn(self, gate.position, "BROŃ: %s!" % w_name, Color(0.75, 0.42, 1.0, 1.0), 96)
-			if _spawner != null and _spawner.has_method("notify_weapon_swap_gate"):
-				_spawner.notify_weapon_swap_gate(gate)
 
 	if _audio != null:
 		_audio.play("gate_good" if good else "gate_bad", -5.0, 0.06, 50)

@@ -11,7 +11,7 @@ signal airdrop_opened(crate: PowerUpCrate, reward: int)
 signal specialist_collected(crate: PowerUpCrate, specialist_type: int)
 signal boost_zone_entered(zone: PowerUpCrate)
 signal biome_puddle_entered(puddle: PowerUpCrate, puddle_kind: int)
-signal weapon_swap_triggered(gate: ModifierGate, weapon_id: int)
+signal weapon_pickup_collected(crate: PowerUpCrate, weapon_id: int)
 
 const GIANT_SCENE: PackedScene = preload("res://scenes/world/giant_pedestal.tscn")
 const GATE_SCENE: PackedScene = preload("res://scenes/world/modifier_gate.tscn")
@@ -37,8 +37,8 @@ var _airdrop_timer: float = 15.0
 var _specialist_timer: float = 19.0
 var _boost_zone_timer: float = 13.5
 var _puddle_timer: float = 10.5
+var _weapon_pickup_timer: float = 14.0
 var _perk_row_counter: int = 0
-var _weapon_swap_cooldown: int = 0
 
 var _gate_interval: float = 6.0
 var _giant_interval: float = 16.5
@@ -58,6 +58,7 @@ var airdrops: Array[PowerUpCrate] = []
 var specialists: Array[PowerUpCrate] = []
 var boost_zones: Array[PowerUpCrate] = []
 var biome_puddles: Array[PowerUpCrate] = []
+var weapon_pickups: Array[PowerUpCrate] = []
 
 
 func setup(highway: InfiniteHighway) -> void:
@@ -73,7 +74,6 @@ func start_run(gate_interval: float, giant_interval: float, difficulty: float, l
 	_allow_gold = allow_gold
 	_giant_spawn_index = 0
 	_perk_row_counter = 0
-	_weapon_swap_cooldown = 0
 	_gate_timer = 2.4
 	_gold_timer = 1.8
 	_barricade_timer = 6.0
@@ -84,6 +84,7 @@ func start_run(gate_interval: float, giant_interval: float, difficulty: float, l
 	_specialist_timer = 18.0
 	_boost_zone_timer = 13.0
 	_puddle_timer = 9.5
+	_weapon_pickup_timer = 13.5
 	is_active = true
 
 
@@ -93,7 +94,7 @@ func stop_run() -> void:
 
 func freeze_scrolling() -> void:
 	is_active = false
-	for arr in [gates, golds, barricades, giants, powerups, barrels, perk_tokens, airdrops, specialists, boost_zones, biome_puddles]:
+	for arr in [gates, golds, barricades, giants, powerups, barrels, perk_tokens, airdrops, specialists, boost_zones, biome_puddles, weapon_pickups]:
 		for obj in arr:
 			if is_instance_valid(obj):
 				obj.scroll_speed_ref = 0.0
@@ -113,6 +114,7 @@ func clear_all() -> void:
 	specialists.clear()
 	boost_zones.clear()
 	biome_puddles.clear()
+	weapon_pickups.clear()
 
 
 func _pick_random_lane_x() -> float:
@@ -120,34 +122,44 @@ func _pick_random_lane_x() -> float:
 	return HighwayConfig.get_lane_center_x(lane)
 
 
-func _is_spot_clear(x: float, z: float, min_z_gap: float, min_x_gap: float = 2.1, check_all_lanes: bool = false) -> bool:
+func _is_spot_clear(x: float, z: float, min_z_gap: float, min_x_gap: float = 2.1, check_all_lanes: bool = false, is_ground_zone: bool = false) -> bool:
+	var zone_z_gap := maxf(min_z_gap, 6.5) if is_ground_zone else maxf(min_z_gap, 4.5)
+	for zone_arr in [boost_zones, biome_puddles]:
+		for obj in zone_arr:
+			if not is_instance_valid(obj):
+				continue
+			if absf(obj.position.z - z) < zone_z_gap:
+				if is_ground_zone or check_all_lanes or absf(obj.position.x - x) < maxf(min_x_gap, 2.4):
+					return false
+
+	var obs_z_gap := maxf(min_z_gap, 4.5) if not is_ground_zone else 4.5
 	for g in gates:
 		if not is_instance_valid(g):
 			continue
-		if absf(g.position.z - z) < min_z_gap:
+		if absf(g.position.z - z) < obs_z_gap:
 			if check_all_lanes or g.is_moving or absf(g.position.x - x) < (min_x_gap + 0.8):
 				return false
 	for pt in perk_tokens:
-		if is_instance_valid(pt) and absf(pt.position.z - z) < min_z_gap:
+		if is_instance_valid(pt) and absf(pt.position.z - z) < obs_z_gap:
 			return false
-	for arr in [giants, powerups, airdrops, specialists, boost_zones, biome_puddles, barricades, barrels]:
+	for arr in [giants, powerups, airdrops, specialists, weapon_pickups, golds, barricades, barrels]:
 		for obj in arr:
 			if not is_instance_valid(obj):
 				continue
-			if absf(obj.position.z - z) < min_z_gap:
+			if absf(obj.position.z - z) < obs_z_gap:
 				if check_all_lanes or absf(obj.position.x - x) < min_x_gap:
 					return false
 	return true
 
 
-func _find_clear_lane_pos(base_z: float, min_z_gap: float, min_x_gap: float = 2.1, check_all_lanes: bool = false) -> Dictionary:
+func _find_clear_lane_pos(base_z: float, min_z_gap: float, min_x_gap: float = 2.1, check_all_lanes: bool = false, is_ground_zone: bool = false) -> Dictionary:
 	var lane_indices := [0, 1, 2]
 	lane_indices.shuffle()
 	for z_offset in [0.0, -5.5]:
 		var test_z: float = base_z + float(z_offset)
 		for lane_idx in lane_indices:
 			var lx := HighwayConfig.get_lane_center_x(lane_idx as HighwayConfig.Lane)
-			if _is_spot_clear(lx, test_z, min_z_gap, min_x_gap, check_all_lanes):
+			if _is_spot_clear(lx, test_z, min_z_gap, min_x_gap, check_all_lanes, is_ground_zone):
 				return {"ok": true, "pos": Vector3(lx, 0.0, test_z)}
 	return {"ok": false}
 
@@ -169,8 +181,10 @@ func _process(delta: float) -> void:
 	if _allow_gold:
 		_gold_timer -= delta
 		if _gold_timer <= 0.0:
-			_gold_timer = randf_range(2.8, 4.4)
-			_spawn_gold_cluster(road_speed)
+			if _spawn_gold_cluster(road_speed):
+				_gold_timer = randf_range(2.8, 4.4)
+			else:
+				_gold_timer = 1.0
 
 	_barricade_timer -= delta
 	if _barricade_timer <= 0.0:
@@ -207,6 +221,13 @@ func _process(delta: float) -> void:
 		else:
 			_specialist_timer = 1.8
 
+	_weapon_pickup_timer -= delta
+	if _weapon_pickup_timer <= 0.0:
+		if _spawn_weapon_pickup(road_speed):
+			_weapon_pickup_timer = randf_range(13.0, 18.0)
+		else:
+			_weapon_pickup_timer = 1.5
+
 	_boost_zone_timer -= delta
 	if _boost_zone_timer <= 0.0:
 		if _spawn_boost_zone(road_speed):
@@ -241,19 +262,12 @@ func _spawn_modifier_gate(road_speed: float) -> bool:
 	var moving_chance := minf(0.32, 0.14 + float(_level_id) * 0.01) if _level_id >= 2 else 0.0
 	var should_move := randf() < moving_chance
 
-	if _weapon_swap_cooldown > 0:
-		_weapon_swap_cooldown -= 1
-
 	var roll := randf()
-	if _weapon_swap_cooldown <= 0 and roll < 0.14:
-		_weapon_swap_cooldown = 2
-		var rand_weapon := randi_range(1, 5)
-		gate.setup(ModifierGate.GateType.WEAPON_SWAP, rand_weapon, road_speed, false, should_move)
-	elif roll < 0.44:
+	if roll < 0.36:
 		gate.setup(ModifierGate.GateType.ADD_SOLDIERS, -randi_range(2, 4), road_speed, true, should_move)
-	elif roll < 0.78:
+	elif roll < 0.74:
 		gate.setup(ModifierGate.GateType.ADD_SOLDIERS, randi_range(1, 3), road_speed, true, should_move)
-	elif roll < 0.92:
+	elif roll < 0.90:
 		gate.setup(ModifierGate.GateType.FIRE_RATE_BOOST, 10, road_speed, false, should_move)
 	else:
 		gate.setup(ModifierGate.GateType.MULTIPLY_SOLDIERS, 2, road_speed, false, should_move)
@@ -262,16 +276,20 @@ func _spawn_modifier_gate(road_speed: float) -> bool:
 	return true
 
 
-func _spawn_gold_cluster(road_speed: float) -> void:
-	var spot := _find_clear_lane_pos(spawn_z, 4.5, 1.8, false)
-	var lane_x := (spot["pos"] as Vector3).x if spot.get("ok", false) else _pick_random_lane_x()
+func _spawn_gold_cluster(road_speed: float) -> bool:
+	var spot := _find_clear_lane_pos(spawn_z, 5.5, 2.2, false)
+	if not spot.get("ok", false):
+		return false
+	var pos: Vector3 = spot["pos"]
+	var lane_x := pos.x
 	var count := randi_range(3, 4)
 	for i in range(count):
 		var gold := GOLD_SCENE.instantiate() as GoldPickup
-		gold.position = Vector3(lane_x + randf_range(-0.4, 0.4), 0.0, spawn_z - float(i) * 1.9)
+		gold.position = Vector3(lane_x + randf_range(-0.4, 0.4), 0.0, pos.z - float(i) * 1.9)
 		add_child(gold)
 		gold.setup(2, road_speed)
 		golds.append(gold)
+	return true
 
 
 func _spawn_barricade(road_speed: float) -> bool:
@@ -330,8 +348,21 @@ func _spawn_specialist_token(road_speed: float) -> bool:
 	return true
 
 
+func _spawn_weapon_pickup(road_speed: float) -> bool:
+	var spot := _find_clear_lane_pos(spawn_z - 1.5, 6.0, 2.2, false)
+	if not spot.get("ok", false):
+		return false
+	var pickup := POWERUP_SCENE.instantiate() as PowerUpCrate
+	pickup.position = spot["pos"]
+	add_child(pickup)
+	var w_id := randi_range(1, 5)
+	pickup.setup_weapon_pickup(w_id, road_speed)
+	weapon_pickups.append(pickup)
+	return true
+
+
 func _spawn_boost_zone(road_speed: float) -> bool:
-	var spot := _find_clear_lane_pos(spawn_z - 3.0, 6.5, 2.4, false)
+	var spot := _find_clear_lane_pos(spawn_z - 3.0, 6.5, 2.4, false, true)
 	if not spot.get("ok", false):
 		return false
 	var zone := POWERUP_SCENE.instantiate() as PowerUpCrate
@@ -343,7 +374,7 @@ func _spawn_boost_zone(road_speed: float) -> bool:
 
 
 func _spawn_biome_puddle(road_speed: float) -> bool:
-	var spot := _find_clear_lane_pos(spawn_z - 3.0, 6.5, 2.4, false)
+	var spot := _find_clear_lane_pos(spawn_z - 3.0, 6.5, 2.4, false, true)
 	if not spot.get("ok", false):
 		return false
 	var puddle := POWERUP_SCENE.instantiate() as PowerUpCrate
@@ -456,9 +487,17 @@ func resolve_squad_biome_puddles(squad_x: float, squad_z: float, squad_half_w: f
 	return triggered
 
 
-func notify_weapon_swap_gate(gate: ModifierGate) -> void:
-	if gate != null and gate.gate_type == ModifierGate.GateType.WEAPON_SWAP:
-		weapon_swap_triggered.emit(gate, gate.value)
+func resolve_squad_weapon_pickups(squad_x: float, squad_z: float, squad_half_w: float) -> Array[PowerUpCrate]:
+	var triggered: Array[PowerUpCrate] = []
+	for pickup in weapon_pickups:
+		if not is_instance_valid(pickup) or pickup.collected:
+			continue
+		if absf(pickup.position.z - squad_z) <= 1.25 and absf(squad_x - pickup.position.x) <= (pickup.collect_radius + squad_half_w * 0.7):
+			pickup.collected = true
+			weapon_pickup_collected.emit(pickup, pickup.weapon_id)
+			triggered.append(pickup)
+			pickup.queue_free()
+	return triggered
 
 
 func spawn_gold_rush_row(road_speed: float) -> void:
@@ -493,6 +532,10 @@ func spawn_perk_token_row(road_speed: float) -> void:
 	for b in barricades:
 		if is_instance_valid(b) and absf(b.position.z - target_z) < 9.0:
 			target_z = minf(target_z, b.position.z - 10.0)
+	for zone_arr in [boost_zones, biome_puddles]:
+		for z_obj in zone_arr:
+			if is_instance_valid(z_obj) and absf(z_obj.position.z - target_z) < 7.0:
+				target_z = minf(target_z, z_obj.position.z - 7.5)
 
 	_gate_timer = maxf(_gate_timer, 2.4)
 	_barricade_timer = maxf(_barricade_timer, 2.0)
@@ -528,6 +571,7 @@ func _prune_freed() -> void:
 	_prune_array(specialists)
 	_prune_array(boost_zones)
 	_prune_array(biome_puddles)
+	_prune_array(weapon_pickups)
 
 
 func _prune_array(arr: Array) -> void:

@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.1-beta",
+		"notes": [
+			"Ulepszona grafika 3D pól na ziemi (strefy przyspieszenia oraz kałuże kwasu, lawy i lodu)",
+			"Zamiast bramki z bronią pojawia się teraz obracający się model 3D konkretnej broni do zebrania",
+			"Pola na ziemi nie mogą już na siebie nachodzić",
+			"Bardziej szczegółowe skiny oddziału (ekwipunek, gogle, szale, pancerz i elementy cybernetyczne)",
+		],
+	},
+	{
 		"version": "v0.8.0-beta",
 		"notes": [
 			"Wydłużono wszystkie poziomy o 1.2x, a od poziomu 3 co 5. poziom (3, 8, 13, 18...) jest 2x dłuższy",
