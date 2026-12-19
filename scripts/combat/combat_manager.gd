@@ -45,12 +45,15 @@ var piercing_timer: float = 0.0
 var shield_charges: int = 0
 var adrenaline: float = 0.0
 var fever_timer: float = 0.0
+var gold_magnet_timer: float = 0.0
 
-# Mini-Boss state
+# Mini-Boss & Boss Rush state
 var active_boss: ZombieUnit = null
 var boss_already_spawned: bool = false
 var boss_killed: bool = false
 var is_boss_dueling: bool = false
+var boss_rush_wave: int = 0
+var _boss_rush_respawn_timer: float = -1.0
 
 var _squad: SquadController
 var _highway: InfiniteHighway
@@ -58,6 +61,7 @@ var _spawner: LaneObjectSpawner
 var _audio: AudioManager
 var _camera: CameraController
 var _missions: MissionManager
+var _save_manager: SaveManager = null
 
 var _level_cfg: LevelConfig
 var _damage_mult: float = 1.0
@@ -71,6 +75,12 @@ var _perk_fire_rate_mult: float = 1.0
 var _perk_pierce_bonus: int = 0
 var _perk_gold_mult: float = 1.0
 var _perk_magnet_bonus: float = 0.0
+
+# Specialist & lane hazard/boost run modifiers
+var _specialist_range_mult: float = 1.0
+var _specialist_structure_dmg_mult: float = 1.0
+var _slow_timer: float = 0.0
+var _boost_timer: float = 0.0
 
 var _lane_hazards: Array[Dictionary] = []
 var _hazard_mesh: PlaneMesh
@@ -122,16 +132,26 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 	_perk_pierce_bonus = 0
 	_perk_gold_mult = 1.0
 	_perk_magnet_bonus = 0.0
+	_specialist_range_mult = 1.0
+	_specialist_structure_dmg_mult = 1.0
+	_slow_timer = 0.0
+	_boost_timer = 0.0
+
+	if _save_manager == null and get_tree() != null and get_tree().root != null:
+		_save_manager = get_tree().root.find_child("SaveManager", true, false) as SaveManager
 
 	triple_shot_timer = 0.0
 	piercing_timer = 0.0
 	shield_charges = 0
 	adrenaline = 0.0
 	fever_timer = 0.0
+	gold_magnet_timer = 0.0
 	active_boss = null
 	boss_already_spawned = false
 	boss_killed = false
 	is_boss_dueling = false
+	boss_rush_wave = 1 if (_level_cfg != null and _level_cfg.get("is_boss_rush") == true) else 0
+	_boss_rush_respawn_timer = 0.8 if boss_rush_wave > 0 else -1.0
 	_clear_lane_hazards()
 	if _squad != null and _squad.formation != null:
 		for s in _squad.formation.get_soldiers():
@@ -157,7 +177,7 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 	_spawn_timer = 0.65
 	_wave_timer = 0.0
 	is_combat_active = true
-	is_spawning_enabled = true
+	is_spawning_enabled = (boss_rush_wave == 0)
 
 	if _spawner != null:
 		_spawner.start_run(
@@ -223,9 +243,10 @@ func spawn_mini_boss() -> void:
 		boss.boss_attack_hit.connect(_on_boss_attack_hit)
 	if not boss.boss_special_attack.is_connected(_on_boss_special_attack):
 		boss.boss_special_attack.connect(_on_boss_special_attack)
-	boss.activate(zombie_pool, ZombieUnit.ZombieType.BOSS, spawn_pos, _level_cfg.difficulty, scroll_speed)
+	var boss_diff := _level_cfg.difficulty * (1.0 + float(maxi(0, boss_rush_wave - 1)) * 0.25)
+	boss.activate(zombie_pool, ZombieUnit.ZombieType.BOSS, spawn_pos, boss_diff, scroll_speed)
 	_register_spawned_zombie(boss)
-	var v_idx := maxi(0, (_level_cfg.level_id / 5) - 1) % 3
+	var v_idx := ((boss_rush_wave - 1) % 5) if boss_rush_wave > 0 else (maxi(0, (_level_cfg.level_id / 5) - 1) % 5)
 	boss.set_boss_variant(v_idx as ZombieUnit.BossVariant)
 	active_boss = boss
 	boss_spawned.emit(boss)
@@ -242,6 +263,30 @@ func _register_spawned_zombie(zombie: ZombieUnit) -> void:
 	enemies_spawned_total += 1
 	if not zombie.despawned.is_connected(_on_zombie_despawned):
 		zombie.despawned.connect(_on_zombie_despawned)
+	if not zombie.spitter_attack.is_connected(_on_spitter_attack):
+		zombie.spitter_attack.connect(_on_spitter_attack)
+	if not zombie.carrier_died.is_connected(_on_carrier_died):
+		zombie.carrier_died.connect(_on_carrier_died)
+
+
+func _on_spitter_attack(lane: int) -> void:
+	if not is_combat_active:
+		return
+	_spawn_lane_hazard(clampi(lane, 0, 2) as HighwayConfig.Lane, 1.35)
+
+
+func _on_carrier_died(pos: Vector3) -> void:
+	if not is_combat_active or zombie_pool == null or _level_cfg == null:
+		return
+	var scroll_speed := 0.0 if is_boss_dueling else (_highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED)
+	for offset_x in [-0.65, 0.65]:
+		var node := zombie_pool.acquire()
+		if node == null or not (node is ZombieUnit):
+			break
+		var runner := node as ZombieUnit
+		var rx := clampf(pos.x + offset_x, -HighwayConfig.PLAYABLE_HALF_WIDTH + 0.35, HighwayConfig.PLAYABLE_HALF_WIDTH - 0.35)
+		runner.activate(zombie_pool, ZombieUnit.ZombieType.RUNNER, Vector3(rx, 0.0, pos.z), _level_cfg.difficulty * 0.65, scroll_speed)
+		_register_spawned_zombie(runner)
 
 
 func _on_zombie_despawned(_zombie: ZombieUnit) -> void:
@@ -319,6 +364,15 @@ func _on_boss_special_attack(boss: ZombieUnit, variant: int) -> void:
 						runner.activate(zombie_pool, ZombieUnit.ZombieType.RUNNER, Vector3(rx, 0.0, -14.0), _level_cfg.difficulty * 0.75, 0.0)
 						_register_spawned_zombie(runner)
 			_spawn_lane_hazard(lanes[0] as HighwayConfig.Lane, 1.30)
+		ZombieUnit.BossVariant.ICE_GOLEM:
+			_slow_timer = 3.2
+			FloatingPopup.spawn(self, Vector3(0.0, 2.8, -3.5), "LODOWY MRÓZ! SPOWOLNIENIE", Color(0.55, 0.92, 1.0, 1.0), 88)
+			for i in range(zone_count):
+				_spawn_lane_hazard(lanes[i] as HighwayConfig.Lane, 1.30)
+		ZombieUnit.BossVariant.BULLDOZER:
+			FloatingPopup.spawn(self, Vector3(0.0, 2.8, -3.5), "TARAN BULDOŻERA!", Color(1.0, 0.62, 0.14, 1.0), 92)
+			for i in range(zone_count):
+				_spawn_lane_hazard(lanes[i] as HighwayConfig.Lane, 1.05)
 		_:
 			FloatingPopup.spawn(self, Vector3(0.0, 2.8, -3.5), "UWAGA NA PAS!", Color(1.0, 0.28, 0.22, 1.0), 88)
 			for i in range(zone_count):
@@ -420,6 +474,18 @@ func _process(delta: float) -> void:
 		piercing_timer = maxf(0.0, piercing_timer - delta)
 	if fever_timer > 0.0:
 		fever_timer = maxf(0.0, fever_timer - delta)
+	if gold_magnet_timer > 0.0:
+		gold_magnet_timer = maxf(0.0, gold_magnet_timer - delta)
+	if _slow_timer > 0.0:
+		_slow_timer = maxf(0.0, _slow_timer - delta)
+	if _boost_timer > 0.0:
+		_boost_timer = maxf(0.0, _boost_timer - delta)
+	if _boss_rush_respawn_timer > 0.0:
+		_boss_rush_respawn_timer -= delta
+		if _boss_rush_respawn_timer <= 0.0:
+			_boss_rush_respawn_timer = -1.0
+			boss_already_spawned = false
+			spawn_mini_boss()
 	_update_lane_hazards(delta)
 
 	if is_spawning_enabled:
@@ -495,12 +561,28 @@ func _pick_zombie_type() -> ZombieUnit.ZombieType:
 		return ZombieUnit.ZombieType.BASIC
 
 	var tank_chance := minf(0.14, 0.05 + float(lvl - 6) * 0.005)
-	var exploder_chance := minf(0.18, 0.10 + float(lvl - 4) * 0.004)
-	if roll < tank_chance:
+	var exploder_chance := minf(0.16, 0.09 + float(lvl - 4) * 0.004)
+	var shield_chance := 0.10 if lvl >= 3 else 0.0
+	var spitter_chance := 0.09 if lvl >= 5 else 0.0
+	var carrier_chance := 0.08 if lvl >= 7 else 0.0
+
+	var acc := tank_chance
+	if roll < acc:
 		return ZombieUnit.ZombieType.TANK
-	elif roll < tank_chance + exploder_chance:
+	acc += exploder_chance
+	if roll < acc:
 		return ZombieUnit.ZombieType.EXPLODER
-	elif roll < tank_chance + exploder_chance + 0.26:
+	acc += shield_chance
+	if roll < acc:
+		return ZombieUnit.ZombieType.SHIELD
+	acc += spitter_chance
+	if roll < acc:
+		return ZombieUnit.ZombieType.SPITTER
+	acc += carrier_chance
+	if roll < acc:
+		return ZombieUnit.ZombieType.CARRIER
+	acc += 0.24
+	if roll < acc:
 		return ZombieUnit.ZombieType.RUNNER
 	return ZombieUnit.ZombieType.BASIC
 
@@ -524,30 +606,68 @@ func _update_auto_fire(delta: float) -> void:
 		return
 
 	var fever_rate := 1.65 if fever_timer > 0.0 else 1.0
+	var slow_rate := 0.65 if _slow_timer > 0.0 else 1.0
+	var boost_rate := 1.35 if _boost_timer > 0.0 else 1.0
 	var weapon_rate := 1.0
 	var weapon_range_mult := 1.0
 	var weapon_dmg_mult := 1.0
 	var weapon_pierce := 0
+	var weapon_bypass_shield := false
+	var weapon_explosive := false
+	var weapon_splash_radius := 3.6
+	var weapon_splash_mult := 0.0
+	var weapon_chains := 0
+	var weapon_chain_mult := 0.0
 	var is_shotgun := (_weapon_type == 1)
-	if is_shotgun:
-		weapon_rate = 0.77
-		weapon_range_mult = 0.68
-		weapon_dmg_mult = 0.58
-	elif _weapon_type == 2:
-		weapon_rate = 0.85
-		weapon_range_mult = 1.15
-		weapon_dmg_mult = 1.22
-		weapon_pierce = 2
+	var is_minigun := (_weapon_type == 5)
 
-	_fire_timer = maxf(0.065, base_fire_interval / (_fire_rate_mult * _perk_fire_rate_mult * fever_rate * weapon_rate))
+	match _weapon_type:
+		1: # Strzelba: 3 pellets x 0.36 dmg, 0.78x range, 0.85x fire rate
+			weapon_rate = 0.85
+			weapon_range_mult = 0.78
+			weapon_dmg_mult = 0.36
+		2: # Laser: pierces up to 3 enemies & bypasses SHIELD, 0.65x dmg, 0.88x fire rate
+			weapon_rate = 0.88
+			weapon_range_mult = 1.0
+			weapon_dmg_mult = 0.65
+			weapon_pierce = 2
+			weapon_bypass_shield = true
+		3: # Granatnik: 0.48x fire rate, 1.15x direct dmg + 2.6m AoE splash (0.60x dmg, bypasses SHIELD)
+			weapon_rate = 0.48
+			weapon_range_mult = 1.0
+			weapon_dmg_mult = 1.15
+			weapon_explosive = true
+			weapon_splash_radius = 2.6
+			weapon_splash_mult = 0.60
+			weapon_bypass_shield = true
+		4: # Łuk Elektryczny: 0.70x dmg, 0.90x fire rate, chains to 2 nearby enemies for 0.50x dmg, bypasses SHIELD
+			weapon_rate = 0.90
+			weapon_range_mult = 1.0
+			weapon_dmg_mult = 0.70
+			weapon_chains = 2
+			weapon_chain_mult = 0.50
+			weapon_bypass_shield = true
+		5: # Minigun: 1.70x fire rate, 0.54x dmg, slight horizontal spread
+			weapon_rate = 1.70
+			weapon_range_mult = 1.0
+			weapon_dmg_mult = 0.54
+		_: # 0 Karabin: baseline
+			weapon_rate = 1.0
+			weapon_range_mult = 1.0
+			weapon_dmg_mult = 1.0
+
+	_fire_timer = maxf(0.055, base_fire_interval / (_fire_rate_mult * _perk_fire_rate_mult * fever_rate * weapon_rate * slow_rate * boost_rate))
 
 	var is_triple := triple_shot_timer > 0.0 or is_shotgun
 	var pierce_cnt := (2 if piercing_timer > 0.0 else 0) + _perk_pierce_bonus + weapon_pierce
 	var cap := (max_bullets_per_volley / 2) if is_triple else max_bullets_per_volley
 	var shots := mini(count, maxi(1, cap))
-	var damage_per_shot := base_bullet_damage * _get_total_damage_mult() * weapon_dmg_mult * (float(count) / float(shots))
+	var base_shot_dmg := base_bullet_damage * _get_total_damage_mult() * (float(count) / float(shots))
+	var damage_per_shot := base_shot_dmg * weapon_dmg_mult
+	var splash_dmg := base_shot_dmg * weapon_splash_mult if weapon_explosive else -1.0
+	var chain_dmg := base_shot_dmg * weapon_chain_mult if weapon_chains > 0 else 0.0
 	var step := float(count) / float(shots)
-	var max_z := _squad.global_position.z - (_shoot_range * weapon_range_mult)
+	var max_z := _squad.global_position.z - (_shoot_range * _specialist_range_mult * weapon_range_mult)
 	var is_fever := fever_timer > 0.0
 
 	var spread_dirs: Array[Vector3] = [Vector3.FORWARD]
@@ -573,16 +693,24 @@ func _update_auto_fire(delta: float) -> void:
 			if node == null or not (node is Bullet):
 				break
 			var bullet := node as Bullet
+			var final_dir := dir
+			if is_minigun:
+				final_dir = Vector3(dir.x + randf_range(-0.08, 0.08), 0.0, dir.z).normalized()
 			bullet.activate(
 				bullet_pool,
 				Vector3(pos.x, bullet_muzzle_height, pos.z + bullet_muzzle_forward_z),
 				damage_per_shot,
-				dir,
+				final_dir,
 				false,
 				pierce_cnt,
-				false,
+				weapon_explosive,
 				max_z,
-				is_fever
+				is_fever,
+				weapon_bypass_shield,
+				weapon_splash_radius,
+				splash_dmg,
+				weapon_chains,
+				chain_dmg
 			)
 
 	if _audio != null:
@@ -674,7 +802,24 @@ func _add_run_gold(raw_amount: int, popup_pos: Vector3 = Vector3.ZERO) -> void:
 		_audio.play("gold", -8.0, 0.10, 45)
 
 
-func _trigger_aoe_explosion(center: Vector3, radius: float, splash_damage: float, depth: int = 0) -> void:
+func apply_specialist(specialist_id: int) -> void:
+	match specialist_id:
+		0: # Medic: +1 shield charge
+			shield_charges = mini(4, shield_charges + 1)
+			if _squad != null and _squad.formation != null:
+				_squad.formation.set_shield_active(shield_charges > 0)
+			FloatingPopup.spawn(self, Vector3(0.0, 2.1, -2.0), "MEDYK: +1 TARCZA!", Color(0.35, 1.0, 0.65, 1.0), 94)
+		1: # Sapper: 2x barrel/barricade dmg for run
+			_specialist_structure_dmg_mult = 2.0
+			FloatingPopup.spawn(self, Vector3(0.0, 2.1, -2.0), "SAPER: 2x DMG BARIER!", Color(1.0, 0.72, 0.25, 1.0), 94)
+		2: # Scout: +25% shoot range for run
+			_specialist_range_mult = 1.25
+			FloatingPopup.spawn(self, Vector3(0.0, 2.1, -2.0), "ZWIADOWCA: +25% ZASIĘG!", Color(0.35, 0.88, 1.0, 1.0), 94)
+	if _audio != null:
+		_audio.play("powerup", -3.0, 0.08, 50)
+
+
+func _trigger_aoe_explosion(center: Vector3, radius: float, splash_damage: float, depth: int = 0, bypass_shield: bool = false) -> void:
 	if zombie_pool == null or depth > 3:
 		return
 
@@ -694,9 +839,69 @@ func _trigger_aoe_explosion(center: Vector3, radius: float, splash_damage: float
 		var dx := other.position.x - center.x
 		var dz := other.position.z - center.z
 		if (dx * dx + dz * dz) <= r_sq:
-			var killed := other.apply_damage(splash_damage)
+			var killed := other.apply_damage(splash_damage, bypass_shield)
 			if killed:
 				_handle_zombie_killed(other, depth + 1)
+
+
+func _trigger_chain_lightning(origin_zombie: ZombieUnit, center: Vector3, max_chains: int, chain_dmg: float, bypass_shield: bool = true) -> void:
+	if zombie_pool == null or max_chains <= 0 or chain_dmg <= 0.0:
+		return
+
+	var zombies := zombie_pool.get_active_nodes()
+	var candidates: Array = []
+	var max_r_sq := 6.5 * 6.5
+	for zi in range(zombies.size()):
+		var other := zombies[zi] as ZombieUnit
+		if other == null or not other.is_alive or other == origin_zombie:
+			continue
+		var dx := other.position.x - center.x
+		var dz := other.position.z - center.z
+		var d_sq := dx * dx + dz * dz
+		if d_sq <= max_r_sq:
+			candidates.append({"z": other, "d": d_sq})
+
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
+	var hit_cnt := mini(max_chains, candidates.size())
+	for ci in range(hit_cnt):
+		var target := candidates[ci]["z"] as ZombieUnit
+		if target == null or not target.is_alive:
+			continue
+		FloatingPopup.spawn(self, target.position + Vector3(0.0, 1.1, 0.0), "⚡", Color(0.55, 0.85, 1.0, 1.0), 72)
+		var killed := target.apply_damage(chain_dmg, bypass_shield)
+		if killed:
+			_handle_zombie_killed(target, 0)
+
+
+func _get_bestiary_key(zombie: ZombieUnit) -> String:
+	match zombie.zombie_type:
+		ZombieUnit.ZombieType.BASIC:
+			return "basic"
+		ZombieUnit.ZombieType.RUNNER:
+			return "runner"
+		ZombieUnit.ZombieType.TANK:
+			return "tank"
+		ZombieUnit.ZombieType.EXPLODER:
+			return "exploder"
+		ZombieUnit.ZombieType.SHIELD:
+			return "shield"
+		ZombieUnit.ZombieType.SPITTER:
+			return "spitter"
+		ZombieUnit.ZombieType.CARRIER:
+			return "carrier"
+		ZombieUnit.ZombieType.BOSS:
+			match zombie.boss_variant:
+				ZombieUnit.BossVariant.THROWER:
+					return "boss_thrower"
+				ZombieUnit.BossVariant.NECROMANCER:
+					return "boss_necromancer"
+				ZombieUnit.BossVariant.ICE_GOLEM:
+					return "boss_ice_golem"
+				ZombieUnit.BossVariant.BULLDOZER:
+					return "boss_bulldozer"
+				_:
+					return "boss_colossus"
+	return "basic"
 
 
 func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void:
@@ -705,6 +910,8 @@ func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void
 	kill_count_changed.emit(total_kills)
 	if _missions != null:
 		_missions.record_event("kill_zombies", 1)
+	if _save_manager != null:
+		_save_manager.record_bestiary_kill(_get_bestiary_key(zombie), 1)
 
 	if fever_timer <= 0.0:
 		adrenaline = minf(100.0, adrenaline + 8.5)
@@ -719,18 +926,39 @@ func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void
 		var splash := 12.0 * (_level_cfg.difficulty if _level_cfg != null else 1.0)
 		_trigger_aoe_explosion(zombie.position, 4.2, splash, explosion_depth)
 	elif zombie.zombie_type == ZombieUnit.ZombieType.BOSS:
-		boss_killed = true
 		is_boss_dueling = false
 		active_boss = null
 		_clear_lane_hazards()
-		_add_run_gold(25, zombie.position)
-		FloatingPopup.spawn(self, zombie.position, "BOSS POKONANY!", Color(0.32, 1.0, 0.56, 1.0), 108)
 		if _audio != null:
 			_audio.play("explosion", -2.0, 0.05, 60)
 			_audio.vibrate(100)
 		if _camera != null:
 			_camera.add_shake(0.7)
-		boss_defeated.emit()
+
+		if _level_cfg != null and _level_cfg.get("is_boss_rush") == true:
+			_add_run_gold(25 + boss_rush_wave * 10, zombie.position)
+			if _squad != null and _squad.formation != null:
+				if _squad.formation.get_soldier_count() < _squad.formation.max_soldiers:
+					_squad.formation.add_soldiers(2)
+				else:
+					shield_charges = mini(4, shield_charges + 1)
+					_squad.formation.set_shield_active(true)
+				for s in _squad.formation.get_soldiers():
+					if is_instance_valid(s):
+						s.is_stationary = false
+			if _highway != null:
+				_highway.is_scrolling = true
+				_highway.scroll_speed = _level_cfg.scroll_speed
+			boss_rush_wave += 1
+			current_wave = boss_rush_wave
+			wave_changed.emit(current_wave)
+			_boss_rush_respawn_timer = 2.0
+			FloatingPopup.spawn(self, zombie.position, "FALA %d POKONANA!" % (boss_rush_wave - 1), Color(0.32, 1.0, 0.56, 1.0), 104)
+		else:
+			boss_killed = true
+			_add_run_gold(25, zombie.position)
+			FloatingPopup.spawn(self, zombie.position, "BOSS POKONANY!", Color(0.32, 1.0, 0.56, 1.0), 108)
+			boss_defeated.emit()
 	elif _audio != null:
 		_audio.play("zombie_death", -10.0, 0.14, 50)
 
@@ -806,9 +1034,11 @@ func _resolve_bullet_collisions() -> void:
 							bullet.hit_targets.append(zid)
 							check_pierce_history = true
 
-						var killed := zombie.apply_damage(bullet.damage)
+						var killed := zombie.apply_damage(bullet.damage, bullet.bypass_shield)
 						if bullet.is_explosive:
-							_trigger_aoe_explosion(zombie.position, 3.6, bullet.damage * 0.85, 0)
+							_trigger_aoe_explosion(zombie.position, bullet.splash_radius, bullet.splash_damage, 0, bullet.bypass_shield)
+						if bullet.chain_count > 0:
+							_trigger_chain_lightning(zombie, zombie.position, bullet.chain_count, bullet.chain_damage, bullet.bypass_shield)
 						if killed:
 							_handle_zombie_killed(zombie, 0)
 						elif _audio != null:
@@ -872,7 +1102,7 @@ func _resolve_bullet_collisions() -> void:
 			var dx := bx - bar.position.x
 			var cr := br + bar.hit_radius
 			if (dx * dx + dz * dz) <= (cr * cr):
-				bar.apply_damage(bullet.damage)
+				bar.apply_damage(bullet.damage * _specialist_structure_dmg_mult)
 				bullet.deactivate()
 				hit_and_stopped = true
 				break
@@ -890,12 +1120,46 @@ func _resolve_bullet_collisions() -> void:
 			var dx := bx - barrel.position.x
 			var cr := br + barrel.hit_radius
 			if (dx * dx + dz * dz) <= (cr * cr):
-				var exploded := barrel.apply_damage(bullet.damage)
+				var exploded := barrel.apply_damage(bullet.damage * _specialist_structure_dmg_mult)
 				bullet.deactivate()
 				if exploded:
 					_trigger_aoe_explosion(barrel.position, barrel.blast_radius, barrel.blast_damage, 0)
 					barrel.queue_free()
+				hit_and_stopped = true
 				break
+
+		if hit_and_stopped:
+			continue
+
+		# 6. Bullets vs Shootable Airdrop Crates
+		if _spawner.has_method("resolve_airdrop_bullet_hit"):
+			var airdrop_res := _spawner.resolve_airdrop_bullet_hit(bullet.position, br, bullet.damage)
+			if bool(airdrop_res.get("hit", false)):
+				bullet.deactivate()
+				if bool(airdrop_res.get("opened", false)):
+					var reward_id := int(airdrop_res.get("reward", 0))
+					var crate_node := airdrop_res.get("crate") as Node3D
+					var pop_pos := crate_node.position if is_instance_valid(crate_node) else bullet.position
+					_apply_airdrop_reward(reward_id, pop_pos)
+				hit_and_stopped = true
+
+
+func _apply_airdrop_reward(reward_id: int, pop_pos: Vector3) -> void:
+	match reward_id:
+		PowerUpCrate.AirdropReward.GOLD_MAGNET:
+			gold_magnet_timer = 10.0
+			FloatingPopup.spawn(self, pop_pos, "ZRZUT: MAGNES ZŁOTA!", Color(1.0, 0.86, 0.22, 1.0), 94)
+		PowerUpCrate.AirdropReward.FIRE_FEVER:
+			fever_timer = 6.0
+			FloatingPopup.spawn(self, pop_pos, "ZRZUT: GORĄCZKA OGNIA!", Color(1.0, 0.55, 0.18, 1.0), 94)
+		PowerUpCrate.AirdropReward.SHIELD:
+			shield_charges = mini(4, shield_charges + 2)
+			if _squad != null and _squad.formation != null:
+				_squad.formation.set_shield_active(shield_charges > 0)
+			FloatingPopup.spawn(self, pop_pos, "ZRZUT: +2 TARCZE!", Color(0.32, 0.96, 0.56, 1.0), 94)
+	if _audio != null:
+		_audio.play("powerup", -3.0, 0.06, 50)
+		_audio.vibrate(35)
 
 
 func _resolve_lane_object_interactions(delta: float) -> void:
@@ -914,6 +1178,8 @@ func _resolve_lane_object_interactions(delta: float) -> void:
 		var dz := sz - gold.position.z
 		var dist_sq := dx * dx + dz * dz
 		var magnet_r := gold.magnet_radius + squad_half_w + _perk_magnet_bonus
+		if gold_magnet_timer > 0.0:
+			magnet_r = maxf(magnet_r, 18.0 + squad_half_w)
 		if dist_sq <= magnet_r * magnet_r:
 			gold.position.x = lerpf(gold.position.x, sx, 1.0 - exp(-10.0 * delta))
 			gold.position.z = lerpf(gold.position.z, sz, 1.0 - exp(-10.0 * delta))
@@ -996,6 +1262,39 @@ func _resolve_lane_object_interactions(delta: float) -> void:
 			apply_perk(chosen_perk)
 			break
 
+	# 8. Specialist Tokens (Medic, Sapper, Scout)
+	if _spawner.has_method("resolve_squad_specialists"):
+		var picked_specs := _spawner.resolve_squad_specialists(sx, sz, squad_half_w)
+		for spec_crate in picked_specs:
+			apply_specialist(int(spec_crate.specialist_type))
+
+	# 9. Boost Zones (+35% fire rate for 4.5s)
+	if _spawner.has_method("resolve_squad_boost_zones"):
+		var hit_boosts := _spawner.resolve_squad_boost_zones(sx, sz, squad_half_w)
+		if not hit_boosts.is_empty():
+			_boost_timer = 4.5
+			FloatingPopup.spawn(self, Vector3(sx, 1.9, sz - 0.5), "STREFA MOCY! +35% OGIEŃ", Color(0.25, 0.96, 1.0, 1.0), 86)
+			if _audio != null:
+				_audio.play("powerup", -5.0, 0.12, 60)
+
+	# 10. Biome Puddles (Toxic, Lava, Ice)
+	if _spawner.has_method("resolve_squad_biome_puddles"):
+		var hit_puddles := _spawner.resolve_squad_biome_puddles(sx, sz, squad_half_w)
+		for puddle in hit_puddles:
+			match puddle.puddle_kind:
+				PowerUpCrate.PuddleKind.TOXIC:
+					FloatingPopup.spawn(self, puddle.position, "TOKSYNA! -1", Color(0.55, 1.0, 0.25, 1.0), 82)
+					_apply_squad_loss(1, _squad.global_position)
+				PowerUpCrate.PuddleKind.LAVA:
+					FloatingPopup.spawn(self, puddle.position, "LAWA! -2", Color(1.0, 0.35, 0.15, 1.0), 86)
+					_apply_squad_loss(2, _squad.global_position)
+				PowerUpCrate.PuddleKind.ICE:
+					_slow_timer = 3.0
+					FloatingPopup.spawn(self, puddle.position, "LÓD! SPOWOLNIENIE", Color(0.55, 0.90, 1.0, 1.0), 82)
+			if _squad.formation.get_soldier_count() <= 0:
+				_trigger_game_over()
+				return
+
 
 func _apply_powerup(crate: PowerUpCrate) -> void:
 	match crate.powerup_type:
@@ -1033,6 +1332,12 @@ func _apply_gate_effect(gate: ModifierGate) -> void:
 		ModifierGate.GateType.FIRE_RATE_BOOST:
 			_fire_rate_mult = minf(2.6, _fire_rate_mult + float(gate.value) / 100.0)
 			FloatingPopup.spawn(self, gate.position, "+%d%% OGIEŃ!" % gate.value, Color(1.0, 0.82, 0.22, 1.0), 90)
+		ModifierGate.GateType.WEAPON_SWAP:
+			_weapon_type = clampi(gate.value, 0, 5)
+			var w_name := gate.get_weapon_short_name(_weapon_type)
+			FloatingPopup.spawn(self, gate.position, "BROŃ: %s!" % w_name, Color(0.75, 0.42, 1.0, 1.0), 96)
+			if _spawner != null and _spawner.has_method("notify_weapon_swap_gate"):
+				_spawner.notify_weapon_swap_gate(gate)
 
 	if _audio != null:
 		_audio.play("gate_good" if good else "gate_bad", -5.0, 0.06, 50)

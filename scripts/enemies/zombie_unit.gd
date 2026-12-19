@@ -17,17 +17,24 @@ enum ZombieType {
 	TANK = 2,
 	EXPLODER = 3,
 	BOSS = 4,
+	SHIELD = 5,
+	SPITTER = 6,
+	CARRIER = 7,
 }
 
 enum BossVariant {
 	COLOSSUS = 0,
 	THROWER = 1,
 	NECROMANCER = 2,
+	ICE_GOLEM = 3,
+	BULLDOZER = 4,
 }
 
 signal boss_duel_started(boss: ZombieUnit)
 signal boss_attack_hit(boss: ZombieUnit)
 signal boss_special_attack(boss: ZombieUnit, variant: int)
+signal spitter_attack(lane: int)
+signal carrier_died(pos: Vector3)
 signal despawned(zombie: ZombieUnit)
 
 const DESPAWN_Z: float = 14.0
@@ -38,6 +45,8 @@ const SHOCKWAVE_DURATION: float = 0.32
 const BOSS_DUEL_Z: float = -3.4
 const BOSS_ATTACK_CYCLE_DURATION: float = 1.45
 const BOSS_ATTACK_HIT_PHASE: float = 0.50
+const SPITTER_STOP_Z: float = -18.0
+const SPITTER_ATTACK_INTERVAL: float = 2.6
 
 var zombie_type: ZombieType = ZombieType.BASIC
 var boss_variant: BossVariant = BossVariant.COLOSSUS
@@ -60,6 +69,8 @@ var _shockwave_timer: float = 0.0
 var _boss_attack_timer: float = 0.0
 var _boss_attack_hit_fired: bool = false
 var _boss_special_timer: float = 2.8
+var _spitter_attack_timer: float = SPITTER_ATTACK_INTERVAL
+var _is_spitter_stopped: bool = false
 var _anim_phase: float = 0.0
 var _anim_frame_offset: int = 0
 var _accum_anim_delta: float = 0.0
@@ -88,6 +99,17 @@ var _scar_chest_a: MeshInstance3D
 var _scar_chest_b: MeshInstance3D
 var _blister_group: Node3D
 var _blister_meshes: Array[MeshInstance3D] = []
+var _shield_group: Node3D
+var _shield_plate: MeshInstance3D
+var _shield_trim: MeshInstance3D
+var _shield_visor: MeshInstance3D
+var _spitter_sac_group: Node3D
+var _spitter_throat_sac: MeshInstance3D
+var _spitter_back_sac: MeshInstance3D
+var _carrier_sac_group: Node3D
+var _carrier_sac_meshes: Array[MeshInstance3D] = []
+var _ice_crest_group: Node3D
+var _mech_ram_group: Node3D
 var _head_mesh: MeshInstance3D
 var _jaw_mesh: MeshInstance3D
 var _mouth_mesh: MeshInstance3D
@@ -138,6 +160,11 @@ static var _mesh_pelvis: BoxMesh
 static var _mesh_belly: SphereMesh
 static var _mesh_scar: BoxMesh
 static var _mesh_blister: SphereMesh
+static var _mesh_shield_plate: BoxMesh
+static var _mesh_shield_trim: BoxMesh
+static var _mesh_shield_visor: BoxMesh
+static var _mesh_bio_sac: SphereMesh
+static var _mesh_mech_plow: BoxMesh
 static var _mesh_head: BoxMesh
 static var _mesh_jaw: BoxMesh
 static var _mesh_mouth: BoxMesh
@@ -161,6 +188,14 @@ static var _mat_hp_bg: StandardMaterial3D
 static var _mat_hp_fill: StandardMaterial3D
 static var _mat_blister: StandardMaterial3D
 static var _mat_molten_belly: StandardMaterial3D
+static var _mat_shield_metal: StandardMaterial3D
+static var _mat_shield_trim: StandardMaterial3D
+static var _mat_shield_visor: StandardMaterial3D
+static var _mat_toxic_acid: StandardMaterial3D
+static var _mat_bio_sac: StandardMaterial3D
+static var _mat_ice_crystal: StandardMaterial3D
+static var _mat_mech_armor: StandardMaterial3D
+static var _mat_mech_hazard: StandardMaterial3D
 static var _mat_mouth: StandardMaterial3D
 static var _mat_hair_runner: StandardMaterial3D
 static var _mat_boss_scar: StandardMaterial3D
@@ -169,9 +204,14 @@ static var _mat_eye_runner: StandardMaterial3D
 static var _mat_eye_exploder: StandardMaterial3D
 static var _mat_eye_tank: StandardMaterial3D
 static var _mat_eye_boss: StandardMaterial3D
+static var _mat_eye_spitter: StandardMaterial3D
+static var _mat_eye_carrier: StandardMaterial3D
+static var _mat_eye_ice: StandardMaterial3D
+static var _mat_eye_mech: StandardMaterial3D
 
 # Per-archetype material dictionaries: skin, torso, pants, spike, eye
 static var _archetype_mats: Dictionary = {}
+static var _boss_variant_mats: Dictionary = {}
 
 
 func _ready() -> void:
@@ -185,6 +225,7 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 
 	_pool = pool
 	zombie_type = type
+	boss_variant = BossVariant.COLOSSUS
 	boss_enraged = false
 	position = spawn_pos
 	scroll_speed_ref = highway_scroll_speed
@@ -198,6 +239,8 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 	_boss_attack_timer = 0.0
 	_boss_attack_hit_fired = false
 	_boss_special_timer = 2.6
+	_spitter_attack_timer = 1.2
+	_is_spitter_stopped = false
 	_anim_phase = randf() * TAU
 	_anim_frame_offset = randi() % 3
 	_accum_anim_delta = 0.0
@@ -235,6 +278,24 @@ func activate(pool: ObjectPool, type: ZombieType, spawn_pos: Vector3, hp_multipl
 			hit_radius = 1.65
 			_base_scale = 2.75
 			shadow_scale = 3.40
+		ZombieType.SHIELD:
+			max_hp = 20.0 * hp_multiplier
+			move_speed = 2.0
+			hit_radius = 0.72
+			_base_scale = 1.48
+			shadow_scale = 1.50
+		ZombieType.SPITTER:
+			max_hp = 9.0 * hp_multiplier
+			move_speed = 2.4
+			hit_radius = 0.56
+			_base_scale = 1.32
+			shadow_scale = 1.25
+		ZombieType.CARRIER:
+			max_hp = 22.0 * hp_multiplier
+			move_speed = 1.85
+			hit_radius = 0.80
+			_base_scale = 1.52
+			shadow_scale = 1.65
 
 	hp = max_hp
 	if _shadow != null:
@@ -258,6 +319,13 @@ func set_boss_variant(variant: BossVariant) -> void:
 	if variant == BossVariant.COLOSSUS:
 		max_hp *= 1.15
 		hp = max_hp
+	elif variant == BossVariant.ICE_GOLEM:
+		max_hp *= 1.10
+		hp = max_hp
+	elif variant == BossVariant.BULLDOZER:
+		max_hp *= 1.20
+		hp = max_hp
+	_apply_boss_variant_visuals()
 
 
 func get_boss_title() -> String:
@@ -266,6 +334,10 @@ func get_boss_title() -> String:
 			return "BOSS MIOTACZ"
 		BossVariant.NECROMANCER:
 			return "BOSS NEKROMANTA"
+		BossVariant.ICE_GOLEM:
+			return "BOSS LODOWY GOLEM"
+		BossVariant.BULLDOZER:
+			return "BOSS MECHANICZNY BULDOŻER"
 		_:
 			return "BOSS KOLOS"
 
@@ -281,11 +353,19 @@ func _update_tank_hp_bar() -> void:
 		_hp_bar_fill.scale.x = maxf(0.01, ratio)
 
 
-func apply_damage(amount: float) -> bool:
+func take_damage(amount: float, bypass_shield: bool = false) -> bool:
+	return apply_damage(amount, bypass_shield)
+
+
+func apply_damage(amount: float, bypass_shield: bool = false) -> bool:
 	if not is_alive:
 		return false
 
-	hp -= amount
+	var final_amount := amount
+	if zombie_type == ZombieType.SHIELD and not bypass_shield:
+		final_amount *= 0.40
+
+	hp -= final_amount
 	_hit_flash_timer = HIT_FLASH_DURATION
 	_set_hit_flash(true)
 
@@ -294,8 +374,10 @@ func apply_damage(amount: float) -> bool:
 	elif zombie_type == ZombieType.BOSS and not boss_enraged and hp <= max_hp * 0.40 and hp > 0.0:
 		boss_enraged = true
 
-	# Light knockback along -Z (disabled for dueling Boss so it stays planted in the duel).
-	var knockback := 0.0 if (zombie_type == ZombieType.BOSS and is_boss_dueling) else (0.08 if (zombie_type == ZombieType.TANK or zombie_type == ZombieType.BOSS) else 0.24)
+	# Light knockback along -Z (disabled for dueling Boss and stopped Spitter so they stay planted).
+	var knockback := 0.0
+	if not ((zombie_type == ZombieType.BOSS and is_boss_dueling) or (zombie_type == ZombieType.SPITTER and _is_spitter_stopped)):
+		knockback = 0.08 if (zombie_type == ZombieType.TANK or zombie_type == ZombieType.BOSS or zombie_type == ZombieType.SHIELD) else 0.24
 	position.z -= knockback
 
 	if hp <= 0.0:
@@ -310,9 +392,13 @@ func kill() -> void:
 	is_alive = false
 	is_dying = true
 	is_boss_dueling = false
+	_is_spitter_stopped = false
 	_hit_flash_timer = 0.0
 	_set_hit_flash(false)
 	_update_tank_hp_bar()
+
+	if zombie_type == ZombieType.CARRIER:
+		carrier_died.emit(position)
 
 	_death_duration = BOSS_DEATH_DURATION if zombie_type == ZombieType.BOSS else DEATH_LINGER_DURATION
 	_death_timer = _death_duration
@@ -330,6 +416,7 @@ func deactivate() -> void:
 	is_alive = false
 	is_dying = false
 	is_boss_dueling = false
+	_is_spitter_stopped = false
 	boss_enraged = false
 	_hit_flash_timer = 0.0
 	_set_hit_flash(false)
@@ -379,6 +466,17 @@ func _process(delta: float) -> void:
 				boss_special_attack.emit(self, int(boss_variant))
 
 			_animate_boss_attack(phase)
+			return
+
+		if zombie_type == ZombieType.SPITTER and (_is_spitter_stopped or position.z >= SPITTER_STOP_Z):
+			_is_spitter_stopped = true
+			position.z = SPITTER_STOP_Z
+			_spitter_attack_timer -= delta
+			if _spitter_attack_timer <= 0.0:
+				_spitter_attack_timer = SPITTER_ATTACK_INTERVAL
+				spitter_attack.emit(int(HighwayConfig.get_lane_from_x(position.x)))
+			_animate_alive(delta + _accum_anim_delta)
+			_accum_anim_delta = 0.0
 			return
 
 		# Move toward player at road speed + zombie's own forward ground speed.
@@ -437,6 +535,12 @@ func _animate_alive(delta: float) -> void:
 			freq = 5.2
 		ZombieType.BOSS:
 			freq = 3.8
+		ZombieType.SHIELD:
+			freq = 6.0
+		ZombieType.SPITTER:
+			freq = 8.2
+		ZombieType.CARRIER:
+			freq = 5.8
 
 	_anim_phase += delta * freq
 	var s := sin(_anim_phase)
@@ -496,6 +600,53 @@ func _animate_alive(delta: float) -> void:
 			_right_shoulder.rotation = Vector3(-0.75 - s * 0.38, 0.0, 0.20)
 			_left_leg.rotation = Vector3(-s * 0.48, 0.0, 0.0)
 			_right_leg.rotation = Vector3(s * 0.48, 0.0, 0.0)
+
+		ZombieType.SHIELD:
+			# Braced riot-shield march with steady forward stance.
+			_hip_pivot.position.y = 0.55 + abs_s * 0.03
+			_torso_pivot.rotation = Vector3(0.10 + abs_s * 0.03, s * 0.04, c * 0.04)
+			_head_pivot.rotation = Vector3(-0.04, s * 0.04, 0.0)
+			_left_shoulder.rotation = Vector3(-1.05 + s * 0.10, 0.0, 0.25)
+			_right_shoulder.rotation = Vector3(-0.90 - s * 0.25, 0.0, 0.10)
+			_left_leg.rotation = Vector3(s * 0.44, 0.0, 0.0)
+			_right_leg.rotation = Vector3(-s * 0.44, 0.0, 0.0)
+
+		ZombieType.SPITTER:
+			# Hunched toxic spitter with pulsing acid sac (sways in place when stopped).
+			if _is_spitter_stopped:
+				_hip_pivot.position.y = 0.54 + abs_s * 0.02
+				_torso_pivot.rotation = Vector3(0.28 + s * 0.06, c * 0.08, 0.0)
+				_head_pivot.rotation = Vector3(-0.20 + s * 0.12, 0.0, 0.0)
+				_left_shoulder.rotation = Vector3(-0.95 + s * 0.14, 0.0, -0.18)
+				_right_shoulder.rotation = Vector3(-0.95 + s * 0.14, 0.0, 0.18)
+				_left_leg.rotation = Vector3(-0.12, 0.0, 0.0)
+				_right_leg.rotation = Vector3(0.12, 0.0, 0.0)
+			else:
+				_hip_pivot.position.y = 0.54 + abs_s * 0.05
+				_torso_pivot.rotation = Vector3(0.32 + abs_s * 0.05, s * 0.10, c * 0.07)
+				_head_pivot.rotation = Vector3(-0.22 + c * 0.06, -s * 0.08, 0.0)
+				_left_shoulder.rotation = Vector3(-0.85 + s * 0.42, 0.0, -0.15)
+				_right_shoulder.rotation = Vector3(-0.85 - s * 0.42, 0.0, 0.15)
+				_left_leg.rotation = Vector3(s * 0.62, 0.0, 0.0)
+				_right_leg.rotation = Vector3(-s * 0.62, 0.0, 0.0)
+			var acid_pulse := 1.0 + 0.16 * sin(_anim_phase * 1.5)
+			if _spitter_throat_sac != null:
+				_spitter_throat_sac.scale = Vector3.ONE * acid_pulse
+			if _spitter_back_sac != null:
+				_spitter_back_sac.scale = Vector3.ONE * (1.15 * acid_pulse)
+
+		ZombieType.CARRIER:
+			# Heavy hunched waddle under swollen pulsing bio-sacs.
+			_hip_pivot.position.y = 0.54 + abs_s * 0.05
+			_torso_pivot.rotation = Vector3(0.24 + abs_s * 0.04, s * 0.09, c * 0.12)
+			_head_pivot.rotation = Vector3(-0.10, -s * 0.06, -c * 0.06)
+			_left_shoulder.rotation = Vector3(-0.92 + s * 0.28, 0.0, -0.24)
+			_right_shoulder.rotation = Vector3(-0.92 - s * 0.28, 0.0, 0.24)
+			_left_leg.rotation = Vector3(s * 0.46, 0.0, -0.05)
+			_right_leg.rotation = Vector3(-s * 0.46, 0.0, 0.05)
+			var bio_pulse := 1.0 + 0.15 * sin(_anim_phase * 1.3)
+			for sac in _carrier_sac_meshes:
+				sac.scale = Vector3.ONE * bio_pulse
 
 
 func _animate_boss_attack(phase: float) -> void:
@@ -605,11 +756,19 @@ func _configure_rig_for_type(type: ZombieType) -> void:
 	var is_exploder := (type == ZombieType.EXPLODER)
 	var is_tank := (type == ZombieType.TANK)
 	var is_boss := (type == ZombieType.BOSS)
-	var has_shirt := (is_basic or is_runner)
+	var is_shield := (type == ZombieType.SHIELD)
+	var is_spitter := (type == ZombieType.SPITTER)
+	var is_carrier := (type == ZombieType.CARRIER)
+	var has_shirt := (is_basic or is_runner or is_shield)
 	var has_spikes := (is_tank or is_boss)
 
 	_bloated_belly.visible = is_exploder
 	_blister_group.visible = is_exploder
+	_shield_group.visible = is_shield
+	_spitter_sac_group.visible = is_spitter
+	_carrier_sac_group.visible = is_carrier
+	_ice_crest_group.visible = false
+	_mech_ram_group.visible = false
 	_hair_group.visible = is_runner
 	_left_sleeve_mesh.visible = has_shirt
 	_right_sleeve_mesh.visible = has_shirt
@@ -646,6 +805,39 @@ func _configure_rig_for_type(type: ZombieType) -> void:
 		_right_leg_mesh.scale = Vector3(1.15, 0.94, 1.15)
 		for b in _blister_meshes:
 			b.scale = Vector3.ONE
+	elif is_shield:
+		_torso_mesh.scale = Vector3(1.20, 1.04, 1.14)
+		_pelvis_mesh.scale = Vector3(1.14, 1.02, 1.08)
+		_left_shoulder.position = Vector3(-0.28, 0.45, 0.0)
+		_right_shoulder.position = Vector3(0.28, 0.45, 0.0)
+		_left_arm_mesh.scale = Vector3(1.12, 1.0, 1.12)
+		_right_arm_mesh.scale = Vector3(1.12, 1.0, 1.12)
+		_left_leg_mesh.scale = Vector3(1.12, 1.0, 1.12)
+		_right_leg_mesh.scale = Vector3(1.12, 1.0, 1.12)
+	elif is_spitter:
+		_torso_mesh.scale = Vector3(0.92, 0.98, 0.94)
+		_pelvis_mesh.scale = Vector3(0.92, 1.0, 0.92)
+		_left_shoulder.position = Vector3(-0.23, 0.43, 0.0)
+		_right_shoulder.position = Vector3(0.23, 0.43, 0.0)
+		_left_arm_mesh.scale = Vector3(0.88, 1.04, 0.88)
+		_right_arm_mesh.scale = Vector3(0.88, 1.04, 0.88)
+		_left_leg_mesh.scale = Vector3(0.92, 1.02, 0.92)
+		_right_leg_mesh.scale = Vector3(0.92, 1.02, 0.92)
+		if _spitter_throat_sac != null:
+			_spitter_throat_sac.scale = Vector3.ONE
+		if _spitter_back_sac != null:
+			_spitter_back_sac.scale = Vector3.ONE * 1.15
+	elif is_carrier:
+		_torso_mesh.scale = Vector3(1.28, 1.02, 1.24)
+		_pelvis_mesh.scale = Vector3(1.22, 1.04, 1.18)
+		_left_shoulder.position = Vector3(-0.31, 0.44, 0.0)
+		_right_shoulder.position = Vector3(0.31, 0.44, 0.0)
+		_left_arm_mesh.scale = Vector3(1.10, 0.98, 1.10)
+		_right_arm_mesh.scale = Vector3(1.10, 0.98, 1.10)
+		_left_leg_mesh.scale = Vector3(1.10, 0.96, 1.10)
+		_right_leg_mesh.scale = Vector3(1.10, 0.96, 1.10)
+		for sac in _carrier_sac_meshes:
+			sac.scale = Vector3.ONE
 	elif is_boss:
 		_torso_mesh.scale = Vector3(1.56, 1.10, 1.36)
 		_pelvis_mesh.scale = Vector3(1.44, 1.05, 1.24)
@@ -675,8 +867,10 @@ func _configure_rig_for_type(type: ZombieType) -> void:
 		_left_leg_mesh.scale = Vector3(1.0, 1.0, 1.0)
 		_right_leg_mesh.scale = Vector3(1.0, 1.0, 1.0)
 
-	# Assign shared static materials for this archetype.
-	var mats: Dictionary = _archetype_mats[type]
+	_apply_archetype_materials(_archetype_mats[type], is_exploder)
+
+
+func _apply_archetype_materials(mats: Dictionary, is_exploder: bool) -> void:
 	var mat_skin: Material = mats["skin"]
 	var mat_torso: Material = mats["torso"]
 	var mat_pants: Material = mats["pants"]
@@ -723,6 +917,20 @@ func _configure_rig_for_type(type: ZombieType) -> void:
 	_normal_materials.clear()
 	for m in _flash_meshes:
 		_normal_materials.append(m.material_override)
+
+
+func _apply_boss_variant_visuals() -> void:
+	if zombie_type != ZombieType.BOSS:
+		return
+	var is_ice := (boss_variant == BossVariant.ICE_GOLEM)
+	var is_mech := (boss_variant == BossVariant.BULLDOZER)
+	_ice_crest_group.visible = is_ice
+	_mech_ram_group.visible = is_mech
+	_scar_group.visible = not is_ice and not is_mech
+	if _boss_variant_mats.has(boss_variant):
+		_apply_archetype_materials(_boss_variant_mats[boss_variant], false)
+	else:
+		_apply_archetype_materials(_archetype_mats[ZombieType.BOSS], false)
 
 
 func _set_hit_flash(active: bool) -> void:
@@ -797,6 +1005,63 @@ func _ensure_rig() -> void:
 		bm.material_override = _mat_blister
 		bm.scale = Vector3.ONE * blister_scales[i]
 		_blister_meshes.append(bm)
+
+	# Metallic riot shield on front for SHIELD (Tarczownik).
+	_shield_group = Node3D.new()
+	_shield_group.name = "ShieldGroup"
+	_torso_pivot.add_child(_shield_group)
+	_shield_plate = _add_mesh(_shield_group, "ShieldPlate", _mesh_shield_plate, Vector3(0.0, 0.16, 0.28), Vector3(-0.06, 0.0, 0.0), true)
+	_shield_plate.material_override = _mat_shield_metal
+	_shield_trim = _add_mesh(_shield_group, "ShieldTrim", _mesh_shield_trim, Vector3(0.0, 0.34, 0.29), Vector3(-0.06, 0.0, 0.0), true)
+	_shield_trim.material_override = _mat_shield_trim
+	_shield_visor = _add_mesh(_shield_group, "ShieldVisor", _mesh_shield_visor, Vector3(0.0, 0.42, 0.295), Vector3(-0.06, 0.0, 0.0), false)
+	_shield_visor.material_override = _mat_shield_visor
+
+	# Glowing toxic/acid sacs for SPITTER (Plujka).
+	_spitter_sac_group = Node3D.new()
+	_spitter_sac_group.name = "SpitterSacGroup"
+	_torso_pivot.add_child(_spitter_sac_group)
+	_spitter_throat_sac = _add_mesh(_spitter_sac_group, "SpitterThroatSac", _mesh_bio_sac, Vector3(0.0, 0.36, 0.15), Vector3.ZERO, false)
+	_spitter_throat_sac.material_override = _mat_toxic_acid
+	_spitter_back_sac = _add_mesh(_spitter_sac_group, "SpitterBackSac", _mesh_bio_sac, Vector3(0.0, 0.28, -0.17), Vector3.ZERO, false)
+	_spitter_back_sac.material_override = _mat_toxic_acid
+
+	# Swollen bio-sacs for CARRIER (Nosiciel).
+	_carrier_sac_group = Node3D.new()
+	_carrier_sac_group.name = "CarrierSacGroup"
+	_torso_pivot.add_child(_carrier_sac_group)
+	var carrier_offsets: Array[Vector3] = [
+		Vector3(0.0, 0.30, -0.19),
+		Vector3(-0.20, 0.26, 0.04),
+		Vector3(0.20, 0.26, 0.04),
+	]
+	var carrier_scales: Array[float] = [1.35, 1.05, 1.05]
+	for i in range(carrier_offsets.size()):
+		var cs := _add_mesh(_carrier_sac_group, "CarrierSac_%d" % i, _mesh_bio_sac, carrier_offsets[i], Vector3.ZERO, false)
+		cs.material_override = _mat_bio_sac
+		cs.scale = Vector3.ONE * carrier_scales[i]
+		_carrier_sac_meshes.append(cs)
+
+	# Crystalline ice shards for ICE_GOLEM boss variant.
+	_ice_crest_group = Node3D.new()
+	_ice_crest_group.name = "IceCrestGroup"
+	_torso_pivot.add_child(_ice_crest_group)
+	var ice_a := _add_mesh(_ice_crest_group, "IceShardCenter", _mesh_horn, Vector3(0.0, 0.42, -0.18), Vector3(-0.55, 0.0, 0.0), false)
+	ice_a.material_override = _mat_ice_crystal
+	var ice_b := _add_mesh(_ice_crest_group, "IceShardLeft", _mesh_horn, Vector3(-0.24, 0.38, -0.14), Vector3(-0.45, 0.0, 0.45), false)
+	ice_b.material_override = _mat_ice_crystal
+	var ice_c := _add_mesh(_ice_crest_group, "IceShardRight", _mesh_horn, Vector3(0.24, 0.38, -0.14), Vector3(-0.45, 0.0, -0.45), false)
+	ice_c.material_override = _mat_ice_crystal
+
+	# Armored mech-ram plow for BULLDOZER boss variant.
+	_mech_ram_group = Node3D.new()
+	_mech_ram_group.name = "MechRamGroup"
+	_torso_pivot.add_child(_mech_ram_group)
+	var ram_plow := _add_mesh(_mech_ram_group, "MechRamPlow", _mesh_mech_plow, Vector3(0.0, 0.14, 0.25), Vector3(0.18, 0.0, 0.0), true)
+	ram_plow.material_override = _mat_mech_armor
+	var ram_trim := _add_mesh(_mech_ram_group, "MechRamTrim", _mesh_shield_trim, Vector3(0.0, 0.28, 0.27), Vector3(0.18, 0.0, 0.0), true)
+	ram_trim.material_override = _mat_mech_hazard
+	ram_trim.scale = Vector3(1.25, 1.0, 1.1)
 
 	# Head + screaming mouth + glowing eyes + Runner messy hair + Boss horns.
 	_head_pivot = Node3D.new()
@@ -933,6 +1198,24 @@ static func _ensure_shared_cache() -> void:
 	_mesh_blister.radial_segments = 10
 	_mesh_blister.rings = 6
 
+	_mesh_shield_plate = BoxMesh.new()
+	_mesh_shield_plate.size = Vector3(0.56, 0.76, 0.07)
+
+	_mesh_shield_trim = BoxMesh.new()
+	_mesh_shield_trim.size = Vector3(0.60, 0.09, 0.08)
+
+	_mesh_shield_visor = BoxMesh.new()
+	_mesh_shield_visor.size = Vector3(0.32, 0.07, 0.085)
+
+	_mesh_bio_sac = SphereMesh.new()
+	_mesh_bio_sac.radius = 0.155
+	_mesh_bio_sac.height = 0.27
+	_mesh_bio_sac.radial_segments = 10
+	_mesh_bio_sac.rings = 6
+
+	_mesh_mech_plow = BoxMesh.new()
+	_mesh_mech_plow.size = Vector3(0.78, 0.36, 0.16)
+
 	_mesh_head = BoxMesh.new()
 	_mesh_head.size = Vector3(0.28, 0.30, 0.28)
 
@@ -1026,6 +1309,14 @@ static func _ensure_shared_cache() -> void:
 
 	_mat_blister = _make_emissive_mat(Color(1.0, 0.82, 0.22, 1.0), Color(1.0, 0.55, 0.08, 1.0), 3.0)
 	_mat_molten_belly = _make_emissive_mat(Color(0.96, 0.66, 0.20, 1.0), Color(1.0, 0.45, 0.06, 1.0), 1.2)
+	_mat_shield_metal = _make_body_mat(Color(0.24, 0.28, 0.34, 1.0), 0.78, 0.32)
+	_mat_shield_trim = _make_body_mat(Color(0.86, 0.64, 0.14, 1.0), 0.45, 0.38)
+	_mat_shield_visor = _make_emissive_mat(Color(0.32, 0.82, 1.0, 1.0), Color(0.18, 0.68, 0.96, 1.0), 1.8)
+	_mat_toxic_acid = _make_emissive_mat(Color(0.36, 0.96, 0.18, 1.0), Color(0.22, 0.92, 0.10, 1.0), 2.6)
+	_mat_bio_sac = _make_emissive_mat(Color(0.76, 0.24, 0.82, 1.0), Color(0.64, 0.14, 0.78, 1.0), 2.1)
+	_mat_ice_crystal = _make_emissive_mat(Color(0.66, 0.92, 1.0, 1.0), Color(0.28, 0.78, 1.0, 1.0), 2.2)
+	_mat_mech_armor = _make_body_mat(Color(0.30, 0.33, 0.38, 1.0), 0.84, 0.30)
+	_mat_mech_hazard = _make_body_mat(Color(0.94, 0.64, 0.10, 1.0), 0.50, 0.36)
 	_mat_mouth = _make_body_mat(Color(0.14, 0.04, 0.05, 1.0), 0.0, 0.90)
 	_mat_hair_runner = _make_body_mat(Color(0.28, 0.18, 0.12, 1.0), 0.0, 0.85)
 	_mat_boss_scar = _make_body_mat(Color(0.25, 0.09, 0.11, 1.0), 0.05, 0.65)
@@ -1035,6 +1326,10 @@ static func _ensure_shared_cache() -> void:
 	_mat_eye_exploder = _make_emissive_mat(Color(1.0, 0.72, 0.18, 1.0), Color(1.0, 0.52, 0.06, 1.0), 3.0)
 	_mat_eye_tank = _make_emissive_mat(Color(1.0, 0.18, 0.12, 1.0), Color(1.0, 0.12, 0.08, 1.0), 3.2)
 	_mat_eye_boss = _make_emissive_mat(Color(1.0, 0.20, 0.10, 1.0), Color(1.0, 0.12, 0.06, 1.0), 3.6)
+	_mat_eye_spitter = _make_emissive_mat(Color(0.45, 1.0, 0.22, 1.0), Color(0.30, 0.96, 0.14, 1.0), 3.2)
+	_mat_eye_carrier = _make_emissive_mat(Color(0.94, 0.36, 1.0, 1.0), Color(0.82, 0.20, 0.95, 1.0), 3.0)
+	_mat_eye_ice = _make_emissive_mat(Color(0.75, 0.96, 1.0, 1.0), Color(0.35, 0.85, 1.0, 1.0), 3.6)
+	_mat_eye_mech = _make_emissive_mat(Color(1.0, 0.38, 0.08, 1.0), Color(1.0, 0.26, 0.04, 1.0), 3.8)
 
 	var mat_bone_spike := _make_body_mat(Color(0.84, 0.80, 0.68, 1.0), 0.05, 0.55)
 	var mat_boss_spike := _make_body_mat(Color(0.82, 0.77, 0.65, 1.0), 0.05, 0.55)
@@ -1079,6 +1374,47 @@ static func _ensure_shared_cache() -> void:
 		"pants": _make_body_mat(Color(0.18, 0.16, 0.14, 1.0), 0.05, 0.75),
 		"spike": mat_boss_spike,
 		"eye": _mat_eye_boss,
+	}
+
+	_archetype_mats[ZombieType.SHIELD] = {
+		"skin": _make_body_mat(Color(0.48, 0.56, 0.46, 1.0), 0.05, 0.68),
+		"torso": _make_body_mat(Color(0.22, 0.26, 0.34, 1.0), 0.45, 0.48),
+		"pants": _make_body_mat(Color(0.18, 0.20, 0.26, 1.0), 0.15, 0.68),
+		"spike": mat_bone_spike,
+		"eye": _mat_eye_tank,
+	}
+
+	_archetype_mats[ZombieType.SPITTER] = {
+		"skin": _make_body_mat(Color(0.46, 0.66, 0.32, 1.0), 0.0, 0.64),
+		"torso": _make_body_mat(Color(0.22, 0.38, 0.18, 1.0), 0.0, 0.72),
+		"pants": _make_body_mat(Color(0.18, 0.24, 0.16, 1.0), 0.0, 0.78),
+		"spike": mat_bone_spike,
+		"eye": _mat_eye_spitter,
+	}
+
+	_archetype_mats[ZombieType.CARRIER] = {
+		"skin": _make_body_mat(Color(0.56, 0.46, 0.58, 1.0), 0.0, 0.68),
+		"torso": _make_body_mat(Color(0.36, 0.20, 0.40, 1.0), 0.0, 0.72),
+		"pants": _make_body_mat(Color(0.22, 0.18, 0.24, 1.0), 0.0, 0.80),
+		"spike": mat_bone_spike,
+		"eye": _mat_eye_carrier,
+	}
+
+	var mat_ice_skin := _make_body_mat(Color(0.42, 0.74, 0.95, 1.0), 0.25, 0.24)
+	_boss_variant_mats[BossVariant.ICE_GOLEM] = {
+		"skin": mat_ice_skin,
+		"torso": mat_ice_skin,
+		"pants": _make_body_mat(Color(0.18, 0.34, 0.52, 1.0), 0.25, 0.30),
+		"spike": _mat_ice_crystal,
+		"eye": _mat_eye_ice,
+	}
+
+	_boss_variant_mats[BossVariant.BULLDOZER] = {
+		"skin": _mat_mech_armor,
+		"torso": _mat_mech_armor,
+		"pants": _make_body_mat(Color(0.16, 0.18, 0.22, 1.0), 0.75, 0.36),
+		"spike": _mat_mech_hazard,
+		"eye": _mat_eye_mech,
 	}
 
 

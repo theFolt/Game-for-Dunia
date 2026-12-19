@@ -5,6 +5,16 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.0-beta",
+		"notes": [
+			"Wydłużono wszystkie poziomy o 1.2x, a od poziomu 3 co 5. poziom (3, 8, 13, 18...) jest 2x dłuższy",
+			"Zbalansowano wszystkie bronie względem podstawowego Karabinu i dodano 3 nowe: Granatnik (Lvl 15), Łuk Elektryczny (Lvl 25) i Minigun (Lvl 40)",
+			"Dodano 3 nowych przeciwników (Tarczownik, Plujka, Nosiciel) oraz 2 nowych Bossów (Lodowy Golem, Mechaniczny Buldożer)",
+			"Dodano zrzuty zaopatrzenia (Airdrop), żetony Specjalistów (Medyk, Saper, Zwiadowca), ruchome bramki, bramki zamiany broni, strefy przyspieszenia i kałuże biomowe",
+			"Dodano system Prestiżu (od poziomu 50), Skiny oddziału, Bestiariusz, Wyzwania Dnia oraz tryb Boss Rush (od poziomu 10)",
+		],
+	},
+	{
 		"version": "v0.7.5-beta",
 		"notes": [
 			"Naprawiono krytyczny błąd startu poziomu (brak spawnu i strzelania w wersji Normalnej i Dev, w tym na poziomach 111/112+)",

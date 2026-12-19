@@ -18,6 +18,7 @@ signal overflow_power_gained(added_mult: float, total_mult: float)
 
 var overflow_damage_bonus: float = 0.0
 var is_shield_active: bool = false
+var current_skin_id: int = 0
 
 var _soldiers: Array[SoldierUnit] = []
 var _giants: Array[GiantSquadUnit] = []
@@ -151,6 +152,13 @@ func set_soldier_count(target_count: int, snap_positions: bool = false) -> void:
 	soldier_count_changed.emit(_soldiers.size())
 
 
+func apply_skin(skin_id: int) -> void:
+	current_skin_id = clampi(skin_id, 0, 3)
+	for s in _soldiers:
+		if is_instance_valid(s) and s.has_method("apply_skin"):
+			s.apply_skin(current_skin_id)
+
+
 func _spawn_soldier() -> SoldierUnit:
 	var unit: SoldierUnit
 	if soldier_scene != null:
@@ -168,6 +176,8 @@ func _spawn_soldier() -> SoldierUnit:
 	add_child(unit)
 	if unit.has_method("set_shield_active"):
 		unit.set_shield_active(is_shield_active)
+	if unit.has_method("apply_skin"):
+		unit.apply_skin(current_skin_id)
 	return unit
 
 

@@ -33,6 +33,13 @@ var best_endless_kills: int = 0
 var best_endless_distance: int = 0
 var missions_completed_total: int = 0
 var active_missions: Array = []
+var challenges_completed_total: int = 0
+var active_challenges: Array = []
+var challenge_day_key: String = ""
+var prestige_level: int = 0
+var selected_skin: int = 0
+var unlocked_skins: Array = [0]
+var bestiary_kills: Dictionary = {}
 
 # Permanent upgrades (4 tracks: Squad, Damage, Range, Gold Value)
 var upgrade_start_squad: int = 0
@@ -50,7 +57,7 @@ var show_fps: bool = false
 var drag_sensitivity: float = 1.35
 var graphics_quality: int = 1 # 0=Low, 1=Medium, 2=High
 var fps_limit: int = 60 # Allowed: 30, 45, 60, 0 (Unlimited)
-var selected_weapon: int = 0 # 0=Karabin, 1=Strzelba (Lvl 5), 2=Laser (Lvl 10)
+var selected_weapon: int = 0 # 0=Karabin, 1=Strzelba (Lvl 5), 2=Laser (Lvl 10), 3=Granatnik (Lvl 15), 4=Łuk Elektryczny (Lvl 25), 5=Minigun (Lvl 40)
 var tutorial_seen: bool = false
 var skipped_update_version: String = ""
 var dev_mode: bool = false
@@ -76,7 +83,7 @@ func is_endless_unlocked() -> bool:
 
 func is_weapon_unlocked(weapon_id: int) -> bool:
 	if dev_mode:
-		return weapon_id >= 0 and weapon_id <= 2
+		return weapon_id >= 0 and weapon_id <= 5
 	match weapon_id:
 		0:
 			return true
@@ -84,6 +91,12 @@ func is_weapon_unlocked(weapon_id: int) -> bool:
 			return unlocked_level >= 5
 		2:
 			return unlocked_level >= 10
+		3:
+			return unlocked_level >= 15
+		4:
+			return unlocked_level >= 25
+		5:
+			return unlocked_level >= 40
 		_:
 			return false
 
@@ -94,8 +107,105 @@ func get_weapon_name(weapon_id: int) -> String:
 			return "STRZELBA"
 		2:
 			return "LASER"
+		3:
+			return "GRANATNIK"
+		4:
+			return "ŁUK ELEKTRYCZNY"
+		5:
+			return "MINIGUN"
 		_:
 			return "KARABIN"
+
+
+func can_prestige() -> bool:
+	return dev_mode or unlocked_level >= 50
+
+
+func perform_prestige() -> bool:
+	if not can_prestige():
+		return false
+	prestige_level += 1
+	unlocked_level = 1
+	selected_level = 1
+	upgrade_start_squad = 0
+	upgrade_damage = 0
+	upgrade_range = 0
+	upgrade_gold_value = 0
+	total_gold = 0
+	selected_weapon = 0
+	save_data()
+	data_changed.emit()
+	return true
+
+
+func get_prestige_multiplier() -> float:
+	return 1.0 + float(prestige_level) * 0.25
+
+
+func get_skin_name(skin_id: int) -> String:
+	match skin_id:
+		1:
+			return "Pustynny Komandos"
+		2:
+			return "Arktyczny Saper"
+		3:
+			return "Cyber-Oddział"
+		_:
+			return "Standard"
+
+
+func get_skin_cost(skin_id: int) -> int:
+	match skin_id:
+		1:
+			return 1500
+		2:
+			return 3500
+		3:
+			return 6000
+		_:
+			return 0
+
+
+func is_skin_unlocked(skin_id: int) -> bool:
+	if skin_id < 0 or skin_id > 3:
+		return false
+	if dev_mode or skin_id == 0:
+		return true
+	for s in unlocked_skins:
+		if int(s) == skin_id:
+			return true
+	return false
+
+
+func unlock_or_select_skin(skin_id: int) -> bool:
+	if skin_id < 0 or skin_id > 3:
+		return false
+	if is_skin_unlocked(skin_id):
+		selected_skin = skin_id
+		save_data()
+		data_changed.emit()
+		return true
+	var cost := get_skin_cost(skin_id)
+	if total_gold < cost:
+		return false
+	total_gold -= cost
+	if not unlocked_skins.has(skin_id):
+		unlocked_skins.append(skin_id)
+	selected_skin = skin_id
+	save_data()
+	data_changed.emit()
+	return true
+
+
+func record_bestiary_kill(key: String, amount: int = 1) -> void:
+	if key.is_empty() or amount <= 0:
+		return
+	bestiary_kills[key] = int(bestiary_kills.get(key, 0)) + amount
+	data_changed.emit()
+
+
+func get_bestiary_kills(key: String) -> int:
+	return int(bestiary_kills.get(key, 0))
 
 
 func get_starting_soldiers() -> int:
@@ -103,7 +213,7 @@ func get_starting_soldiers() -> int:
 
 
 func get_damage_multiplier() -> float:
-	return 1.0 + float(upgrade_damage) * 0.20
+	return (1.0 + float(upgrade_damage) * 0.20) * get_prestige_multiplier()
 
 
 func get_shoot_range() -> float:
@@ -112,7 +222,7 @@ func get_shoot_range() -> float:
 
 
 func get_gold_multiplier() -> float:
-	return 1.0 + float(upgrade_gold_value) * 0.25
+	return (1.0 + float(upgrade_gold_value) * 0.25) * get_prestige_multiplier()
 
 
 func get_upgrade_cost(upgrade_key: String) -> int:
@@ -199,11 +309,13 @@ func set_dev_mode(enabled: bool) -> void:
 			upgrade_damage = maxi(0, int(dev_backup.get("upgrade_damage", upgrade_damage)))
 			upgrade_range = maxi(0, int(dev_backup.get("upgrade_range", upgrade_range)))
 			upgrade_gold_value = maxi(0, int(dev_backup.get("upgrade_gold_value", upgrade_gold_value)))
-			selected_weapon = clampi(int(dev_backup.get("selected_weapon", 0)), 0, 2)
+			selected_weapon = clampi(int(dev_backup.get("selected_weapon", 0)), 0, 5)
 			dev_backup = {}
 		selected_level = clampi(selected_level, 1, unlocked_level)
 		if not is_weapon_unlocked(selected_weapon):
 			selected_weapon = 0
+		if not is_skin_unlocked(selected_skin):
+			selected_skin = 0
 	save_data()
 	data_changed.emit()
 
@@ -238,6 +350,14 @@ func reset_progress() -> void:
 	best_endless_distance = 0
 	missions_completed_total = 0
 	active_missions.clear()
+	challenges_completed_total = 0
+	active_challenges.clear()
+	challenge_day_key = ""
+	prestige_level = 0
+	selected_skin = 0
+	unlocked_skins = [0]
+	bestiary_kills.clear()
+	selected_weapon = 0
 	upgrade_start_squad = 0
 	upgrade_damage = 0
 	upgrade_range = 0
@@ -264,6 +384,13 @@ func _build_payload() -> Dictionary:
 		"best_endless_distance": best_endless_distance,
 		"missions_completed_total": missions_completed_total,
 		"active_missions": active_missions,
+		"challenges_completed_total": challenges_completed_total,
+		"active_challenges": active_challenges,
+		"challenge_day_key": challenge_day_key,
+		"prestige_level": prestige_level,
+		"selected_skin": selected_skin,
+		"unlocked_skins": unlocked_skins,
+		"bestiary_kills": bestiary_kills,
 		"upgrade_start_squad": upgrade_start_squad,
 		"upgrade_damage": upgrade_damage,
 		"upgrade_range": upgrade_range,
@@ -306,6 +433,32 @@ func _apply_payload(d: Dictionary) -> void:
 	else:
 		active_missions = []
 
+	challenges_completed_total = maxi(0, int(d.get("challenges_completed_total", 0)))
+	var saved_c = d.get("active_challenges", [])
+	if typeof(saved_c) == TYPE_ARRAY:
+		active_challenges = saved_c
+	else:
+		active_challenges = []
+	challenge_day_key = str(d.get("challenge_day_key", ""))
+
+	prestige_level = maxi(0, int(d.get("prestige_level", 0)))
+
+	unlocked_skins = [0]
+	var saved_skins = d.get("unlocked_skins", [0])
+	if typeof(saved_skins) == TYPE_ARRAY:
+		for s in saved_skins:
+			var sid := int(s)
+			if sid >= 0 and sid <= 3 and not unlocked_skins.has(sid):
+				unlocked_skins.append(sid)
+	var raw_skin := clampi(int(d.get("selected_skin", 0)), 0, 3)
+	selected_skin = raw_skin if is_skin_unlocked(raw_skin) else 0
+
+	bestiary_kills = {}
+	var raw_bestiary = d.get("bestiary_kills", {})
+	if typeof(raw_bestiary) == TYPE_DICTIONARY:
+		for k in raw_bestiary.keys():
+			bestiary_kills[str(k)] = maxi(0, int(raw_bestiary[k]))
+
 	upgrade_start_squad = maxi(0, int(d.get("upgrade_start_squad", 0)))
 	upgrade_damage = maxi(0, int(d.get("upgrade_damage", 0)))
 	upgrade_range = maxi(0, int(d.get("upgrade_range", 0)))
@@ -321,7 +474,7 @@ func _apply_payload(d: Dictionary) -> void:
 	graphics_quality = clampi(int(d.get("graphics_quality", 1)), 0, 2)
 	var raw_fps := int(d.get("fps_limit", 60))
 	fps_limit = raw_fps if raw_fps in [0, 30, 45, 60] else 60
-	var raw_w := clampi(int(d.get("selected_weapon", 0)), 0, 2)
+	var raw_w := clampi(int(d.get("selected_weapon", 0)), 0, 5)
 	selected_weapon = raw_w if is_weapon_unlocked(raw_w) else 0
 	tutorial_seen = bool(d.get("tutorial_seen", false))
 	skipped_update_version = str(d.get("skipped_update_version", ""))

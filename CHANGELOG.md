@@ -2,6 +2,13 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.0-beta
+- Wydłużono wszystkie poziomy 1.2×, a od 3. poziomu co piąty poziom (3, 8, 13, 18...) jest 2× dłuższy.
+- Zbalansowano istniejące bronie (Strzelba, Laser) oraz dodano 3 nowe (Granatnik, Łuk Elektryczny, Minigun) jako taktyczne alternatywy zbliżone siłą do Karabinu.
+- Dodano 3 nowych przeciwników (**Tarczownik**, **Plujka**, **Nosiciel**) i 2 nowych Bossów (**Lodowy Golem**, **Mechaniczny Buldożer**).
+- Dodano **Zrzuty zaopatrzenia (Airdrop)**, **Specjalistów** (Medyk, Saper, Zwiadowca), **ruchome bramki**, **bramki zamiany broni**, **strefy przyspieszenia** i **kałuże biomowe**.
+- Dodano **Prestiż / Odrodzenie** (od poziomu 50), **Skiny oddziału**, **Bestiariusz**, **Wyzwania Dnia** oraz tryb **Boss Rush** (od poziomu 10).
+
 ## v0.7.5-beta
 - Naprawiono krytyczny błąd startu rundy (`base_spawn_interval`), przez który w wersji Normalnej i Dev nie pojawiały się obiekty ani strzały.
 - Zastąpiono listę guzików wyboru poziomu wbudowaną klawiaturą numeryczną w grze (w trybie normalnym z blokadą do `unlocked_level`, w trybie Dev dowolny poziom do `999999`).

@@ -21,6 +21,7 @@ var biome_id: int = 0
 var biome_name: String = "Zrujnowane Miasto"
 var rng_seed: int
 var is_endless: bool = false
+var is_boss_rush: bool = false
 var has_boss: bool = false
 
 var target_distance: float
@@ -39,6 +40,7 @@ static func get_level(level_id_in: int) -> LevelConfig:
 	var cfg := LevelConfig.new()
 	cfg.level_id = maxi(1, level_id_in)
 	cfg.is_endless = false
+	cfg.is_boss_rush = false
 	cfg.has_boss = (cfg.level_id % 5 == 0)
 	cfg.rng_seed = cfg.level_id * 7919 + 1337
 	cfg.biome_id = BiomeConfig.get_biome_for_level(cfg.level_id)
@@ -58,6 +60,9 @@ static func get_level(level_id_in: int) -> LevelConfig:
 	cfg.difficulty = 0.75 + step * 0.045 + pow(maxf(0.0, step - 25.0), 1.25) * 0.012
 	cfg.target_distance = 120.0 + minf(step * 8.0, 240.0) + rng.randf_range(-5.0, 10.0)
 	cfg.target_distance = roundf(cfg.target_distance / 10.0) * 10.0
+	cfg.target_distance *= 1.2
+	if cfg.level_id >= 3 and (cfg.level_id - 3) % 5 == 0:
+		cfg.target_distance *= 2.0
 	cfg.scroll_speed = 6.8 + minf(step * 0.08, 2.8)
 	cfg.base_spawn_interval = maxf(0.42, 1.55 - step * 0.018)
 
@@ -72,6 +77,7 @@ static func get_endless() -> LevelConfig:
 	var cfg := LevelConfig.new()
 	cfg.level_id = 6
 	cfg.is_endless = true
+	cfg.is_boss_rush = false
 	cfg.has_boss = false
 	cfg.rng_seed = randi()
 	cfg.sector_name = "PRZETRWANIE ∞"
@@ -82,5 +88,24 @@ static func get_endless() -> LevelConfig:
 	cfg.base_spawn_interval = 1.25
 	cfg.gate_interval = 5.6
 	cfg.giant_interval = 16.0
+	cfg.victory_bonus_gold = 0
+	return cfg
+
+
+static func get_boss_rush() -> LevelConfig:
+	var cfg := LevelConfig.new()
+	cfg.level_id = 10
+	cfg.is_endless = false
+	cfg.is_boss_rush = true
+	cfg.has_boss = true
+	cfg.rng_seed = randi()
+	cfg.sector_name = "ARENA BOSSÓW"
+	cfg.title = "BOSS RUSH"
+	cfg.target_distance = 0.0
+	cfg.scroll_speed = 7.5
+	cfg.difficulty = 1.2
+	cfg.base_spawn_interval = 1.35
+	cfg.gate_interval = 6.0
+	cfg.giant_interval = 14.0
 	cfg.victory_bonus_gold = 0
 	return cfg

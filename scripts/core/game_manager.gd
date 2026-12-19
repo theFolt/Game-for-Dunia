@@ -143,6 +143,80 @@ var _perk_triggered: bool = false
 var _perk_next_endless_wave: int = 3
 var _offered_perks: Array[int] = []
 
+const WEAPON_COUNT: int = 6
+const WEAPON_INFO: Array[Dictionary] = [
+	{
+		"id": 0,
+		"name": "KARABIN",
+		"unlock_lvl": 1,
+		"desc": "Zbalansowana broń bazowa (1.0x obr., 1.0x szybk., 1.0x zasięg).",
+	},
+	{
+		"id": 1,
+		"name": "STRZELBA",
+		"unlock_lvl": 5,
+		"desc": "3 śruciny x 0.36x obr., 0.78x zasięg, 0.85x szybk. — niszczycielska z bliska!",
+	},
+	{
+		"id": 2,
+		"name": "LASER",
+		"unlock_lvl": 10,
+		"desc": "Przebija do 3 wrogów i omija tarcze (0.65x obr., 0.88x szybk.).",
+	},
+	{
+		"id": 3,
+		"name": "GRANATNIK",
+		"unlock_lvl": 15,
+		"desc": "Wolny (0.48x szybk.), 1.15x obr. + wybuch 2.6m (0.60x obr., omija tarcze).",
+	},
+	{
+		"id": 4,
+		"name": "ŁUK ELEKTRYCZNY",
+		"unlock_lvl": 25,
+		"desc": "0.70x obr., 0.90x szybk., przeskakuje na 2 pobliskich wrogów (0.50x, omija tarcze).",
+	},
+	{
+		"id": 5,
+		"name": "MINIGUN",
+		"unlock_lvl": 40,
+		"desc": "Ekstremalna szybkostrzelność (1.70x szybk., 0.54x obr.), lekki rozrzut poziomy.",
+	},
+]
+
+const BESTIARY_ENTRIES: Array[Dictionary] = [
+	{"key": "basic", "name": "Zombie Zwykły", "desc": "Podstawowy przeciwnik hordy.", "is_boss": false},
+	{"key": "runner", "name": "Biegacz", "desc": "Szybki zombie szarżujący na oddział.", "is_boss": false},
+	{"key": "tank", "name": "Tank", "desc": "Ciężko opancerzony zombie o dużym HP.", "is_boss": false},
+	{"key": "exploder", "name": "Wybuchowy", "desc": "Eksploduje przy śmierci i rani pobliskich.", "is_boss": false},
+	{"key": "shield", "name": "Tarczownik", "desc": "Tarcza blokuje 60% obrażeń (omijana przez Laser/Granatnik/Łuk).", "is_boss": false},
+	{"key": "spitter", "name": "Plujka", "desc": "Zatrzymuje się na dystans i pluje kwasem na pasy.", "is_boss": false},
+	{"key": "carrier", "name": "Nosiciel", "desc": "Po śmierci wypuszcza 2 szybkich Biegaczy.", "is_boss": false},
+	{"key": "boss_colossus", "name": "Boss: Kolos", "desc": "Potężny mutant o miażdżących atakach.", "is_boss": true},
+	{"key": "boss_thrower", "name": "Boss: Miotacz", "desc": "Zasypuje pasy pociskami z dystansu.", "is_boss": true},
+	{"key": "boss_necromancer", "name": "Boss: Nekromanta", "desc": "Przyzywa wsparcie i rzuca klątwy na pasy.", "is_boss": true},
+	{"key": "boss_ice_golem", "name": "Boss: Lodowy Golem", "desc": "Spowalnia szybkostrzelność i mrozi pasy.", "is_boss": true},
+	{"key": "boss_bulldozer", "name": "Boss: Mechaniczny Buldożer", "desc": "Opancerzona maszyna wykonująca ciężkie uderzenia pasów.", "is_boss": true},
+]
+
+# Dynamic UI nodes (built in code under UI/RootControl)
+var _btn_boss_rush: Button
+var _btn_open_skins: Button
+var _btn_open_bestiary: Button
+var _prestige_badge_label: Label
+var _weapon_grid_buttons: Array[Button] = []
+var _weapon_desc_label: Label
+var _btn_prestige: Button
+var _skins_panel: Control
+var _skins_gold_label: Label
+var _skins_list_vbox: VBoxContainer
+var _bestiary_panel: Control
+var _bestiary_list_vbox: VBoxContainer
+var _prestige_panel: Control
+var _prestige_info_label: Label
+var _missions_tab_idx: int = 0 # 0=Missions, 1=Daily Challenges
+var _btn_tab_missions: Button
+var _btn_tab_challenges: Button
+
 const PERK_TITLES: Array[String] = [
 	"🔥 POCISKI ZAPALAJĄCE\n+35% Obrażeń w tej rundzie",
 	"⚡ SZYBKI SPUST\n+25% Szybkostrzelności w tej rundzie",
@@ -169,12 +243,12 @@ const TUTORIAL_PAGES: Array[Dictionary] = [
 	},
 	{
 		"title": "ZŁOTO, BECZKI I GORĄCZKA",
-		"body": "Zbieraj złote bryłki na ulepszenia oraz odblokowanie Strzelby (Lvl 5) i Lasera (Lvl 10).\nStrzelaj w czerwone beczki, by wysadzić całe fale, i ładuj Adrenalinę do trybu Gorączki!",
+		"body": "Zbieraj złote bryłki na ulepszenia oraz odblokowanie nowych broni (Lvl 5 – 40).\nStrzelaj w czerwone beczki, by wysadzić całe fale, i ładuj Adrenalinę do trybu Gorączki!",
 		"image": "res://assets/sprites/props/gold_ore.png",
 	},
 	{
 		"title": "POJEDYNKI Z BOSSAMI",
-		"body": "Co 5 poziomów na środku autostrady czeka Boss (Kolos, Miotacz lub Nekromanta).\nGdy Boss się zatrzyma, unikaj czerwonych stref na pasach — po wygranej czeka Gorączka Złota!",
+		"body": "Co 5 poziomów na środku autostrady czeka Boss (Kolos, Miotacz, Nekromanta, Lodowy Golem lub Buldożer).\nGdy Boss się zatrzyma, unikaj czerwonych stref na pasach — po wygranej czeka Gorączka Złota!",
 		"image": "res://assets/sprites/zombie_tank/front_idle.png",
 	},
 ]
@@ -187,6 +261,7 @@ func _ready() -> void:
 	if mission_manager != null:
 		mission_manager.setup(save_manager)
 		mission_manager.missions_updated.connect(_refresh_menu_ui)
+		mission_manager.challenges_updated.connect(_refresh_menu_ui)
 
 	_apply_saved_settings()
 
@@ -203,6 +278,7 @@ func _ready() -> void:
 	if save_manager != null:
 		save_manager.data_changed.connect(_refresh_menu_ui)
 
+	_setup_dynamic_ui()
 	_setup_update_checker()
 	_enter_menu()
 
@@ -407,17 +483,17 @@ func _process(delta: float) -> void:
 
 	_update_hud()
 
-	# Early/mid-run 3-lane Upgrade Perk Tokens (at 28% progress in Campaign, or every 2 waves in Endless)
+	# Early/mid-run 3-lane Upgrade Perk Tokens (at 28% progress in Campaign, or every 2 waves in Endless/Boss Rush)
 	if _current_level != null and highway != null and combat != null and lane_spawner != null and _boss_warning_timer <= 0.0:
-		if not _current_level.is_endless and not _perk_triggered and highway.distance_traveled >= _current_level.target_distance * 0.28:
+		if not _current_level.is_endless and not _current_level.is_boss_rush and not _perk_triggered and highway.distance_traveled >= _current_level.target_distance * 0.28:
 			_perk_triggered = true
 			lane_spawner.spawn_perk_token_row(highway.scroll_speed)
-		elif _current_level.is_endless and combat.current_wave >= _perk_next_endless_wave:
+		elif (_current_level.is_endless or _current_level.is_boss_rush) and combat.current_wave >= _perk_next_endless_wave:
 			_perk_next_endless_wave += 2
 			lane_spawner.spawn_perk_token_row(highway.scroll_speed)
 
 	# Campaign stage completion: stop spawning at target distance, then finish ONLY when ALL enemies & gold are cleared!
-	if _current_level != null and not _current_level.is_endless and highway != null and combat != null:
+	if _current_level != null and not _current_level.is_endless and not _current_level.is_boss_rush and highway != null and combat != null:
 		if _current_level.has_boss and not combat.boss_already_spawned and highway.distance_traveled >= _current_level.target_distance * 0.85:
 			combat.spawn_mini_boss()
 
@@ -432,7 +508,7 @@ func _process(delta: float) -> void:
 
 
 func _hide_all_modals() -> void:
-	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, dev_passcode_panel, patch_notes_panel, end_panel, boss_warning_overlay, perk_select_overlay, tutorial_overlay]:
+	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, dev_passcode_panel, patch_notes_panel, end_panel, boss_warning_overlay, perk_select_overlay, tutorial_overlay, _skins_panel, _bestiary_panel, _prestige_panel]:
 		if panel != null:
 			panel.visible = false
 	_boss_warning_timer = 0.0
@@ -463,6 +539,8 @@ func _enter_menu() -> void:
 			squad.formation.reset_run_bonuses()
 			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 1
 			squad.formation.set_soldier_count(start_cnt, true)
+			if save_manager != null:
+				squad.formation.apply_skin(save_manager.selected_skin)
 
 	if menu_panel != null:
 		menu_panel.visible = true
@@ -497,7 +575,7 @@ func _start_run_with_config(cfg: LevelConfig) -> void:
 		boss_bar_container.visible = false
 
 	# Show first-run swipe hint on Level 1
-	_swipe_hint_timer = 3.8 if (cfg.level_id == 1 and not cfg.is_endless) else 0.0
+	_swipe_hint_timer = 3.8 if (cfg.level_id == 1 and not cfg.is_endless and not cfg.is_boss_rush) else 0.0
 	if swipe_hint_label != null:
 		swipe_hint_label.visible = _swipe_hint_timer > 0.0
 
@@ -518,6 +596,8 @@ func _start_run_with_config(cfg: LevelConfig) -> void:
 			squad.formation.reset_run_bonuses()
 			var start_cnt := save_manager.get_starting_soldiers() if save_manager != null else 1
 			squad.formation.set_soldier_count(start_cnt, true)
+			if save_manager != null:
+				squad.formation.apply_skin(save_manager.selected_skin)
 
 	if combat != null:
 		var dmg_mult := save_manager.get_damage_multiplier() if save_manager != null else 1.0
@@ -689,6 +769,7 @@ func _show_defeat_popup(total_kills: int, wave_reached: int, run_gold: int) -> v
 
 	var dist := int(highway.distance_traveled) if highway != null else 0
 	var is_endless := _current_level != null and _current_level.is_endless
+	var is_boss_rush := _current_level != null and _current_level.is_boss_rush
 	if save_manager != null:
 		if is_endless:
 			save_manager.record_endless_result(total_kills, dist)
@@ -706,6 +787,11 @@ func _show_defeat_popup(total_kills: int, wave_reached: int, run_gold: int) -> v
 		if is_endless:
 			end_summary.text = "ENDLESS (Fala %d)\nPokonane zombie: %d   |   Dystans: %d m\nTryb Endless: gra o rekord (bez złota)" % [
 				wave_reached, total_kills, dist
+			]
+		elif is_boss_rush:
+			var b_wave := combat.boss_rush_wave if combat != null else 1
+			end_summary.text = "BOSS RUSH (Boss #%d)\nPokonane cele: %d   |   Dystans: %d m\nZdobyte złoto: +%d" % [
+				b_wave, total_kills, dist, run_gold
 			]
 		else:
 			end_summary.text = "%s (Fala %d)\nPokonane zombie: %d   |   Dystans: %d m\nZachowane złoto: +%d" % [
@@ -759,7 +845,7 @@ func _update_hud() -> void:
 
 	var dist := highway.distance_traveled if highway != null else 0.0
 	if progress_bar != null:
-		if _current_level.is_endless:
+		if _current_level.is_endless or _current_level.is_boss_rush:
 			progress_bar.max_value = 100.0
 			progress_bar.value = fmod(dist, 100.0)
 		else:
@@ -770,6 +856,9 @@ func _update_hud() -> void:
 	if progress_label != null:
 		if _current_level.is_endless:
 			progress_label.text = "ENDLESS  •  %d m  •  Fala %d" % [int(dist), combat.current_wave if combat != null else 1]
+		elif _current_level.is_boss_rush:
+			var b_wave := combat.boss_rush_wave if combat != null else 1
+			progress_label.text = "BOSS RUSH  •  Boss #%d  •  %d m" % [b_wave, int(dist)]
 		elif combat != null and not combat.is_spawning_enabled:
 			var rem := combat.get_alive_enemy_count()
 			var gold_rem := lane_spawner.get_active_gold_count() if lane_spawner != null else 0
@@ -854,7 +943,10 @@ func _refresh_menu_ui() -> void:
 	if menu_gold_label != null:
 		menu_gold_label.text = "∞ DEV" if save_manager.dev_mode else "%d" % save_manager.total_gold
 	if upg_gold_label != null:
-		upg_gold_label.text = "TWOJE ZŁOTO: ∞ (TRYB DEV)" if save_manager.dev_mode else "TWOJE ZŁOTO: %d" % save_manager.total_gold
+		var prestige_txt := ""
+		if save_manager.prestige_level > 0:
+			prestige_txt = "  •  ★ PRESTIŻ %d (+%d%%)" % [save_manager.prestige_level, save_manager.prestige_level * 25]
+		upg_gold_label.text = ("TWOJE ZŁOTO: ∞ (TRYB DEV)" if save_manager.dev_mode else "TWOJE ZŁOTO: %d" % save_manager.total_gold) + prestige_txt
 	if menu_level_btn != null:
 		var boss_tag := "  ☠ BOSS" if cfg.has_boss else ""
 		var dev_tag := "  [DEV]" if save_manager.dev_mode else ""
@@ -864,19 +956,26 @@ func _refresh_menu_ui() -> void:
 			cfg.biome_name, cfg.sector_name, int(cfg.target_distance), cfg.difficulty
 		]
 
+	if _prestige_badge_label != null:
+		_prestige_badge_label.visible = save_manager.prestige_level > 0
+		if save_manager.prestige_level > 0:
+			_prestige_badge_label.text = "★ PRESTIŻ %d (+%d%% DMG i Złota)" % [save_manager.prestige_level, save_manager.prestige_level * 25]
+
 	if btn_open_upgrades != null:
 		btn_open_upgrades.text = "ULEPSZENIA  ●" if save_manager.has_affordable_upgrade() else "ULEPSZENIA"
 
 	if btn_open_missions != null and mission_manager != null:
-		btn_open_missions.text = "MISJE  ●" if mission_manager.has_claimable_mission() else "MISJE"
+		var has_claim := mission_manager.has_claimable_mission() or mission_manager.has_claimable_challenge()
+		btn_open_missions.text = "MISJE  ●" if has_claim else "MISJE"
 
 	if btn_weapon_select != null:
 		var w_name := save_manager.get_weapon_name(save_manager.selected_weapon)
 		var next_hint := ""
-		if not save_manager.is_weapon_unlocked(1):
-			next_hint = "  (Strzelba: Lvl 5)"
-		elif not save_manager.is_weapon_unlocked(2):
-			next_hint = "  (Laser: Lvl 10)"
+		for w_info in WEAPON_INFO:
+			var wid := int(w_info["id"])
+			if not save_manager.is_weapon_unlocked(wid):
+				next_hint = "  (%s: Lvl %d)" % [str(w_info["name"]).capitalize(), int(w_info["unlock_lvl"])]
+				break
 		btn_weapon_select.text = "BROŃ: %s%s" % [w_name, next_hint]
 
 	if btn_endless != null:
@@ -886,6 +985,14 @@ func _refresh_menu_ui() -> void:
 		else:
 			btn_endless.disabled = true
 			btn_endless.text = "ENDLESS (Odblokuj na Lvl 5)"
+
+	if _btn_boss_rush != null:
+		var br_unlocked := save_manager.dev_mode or save_manager.unlocked_level >= 10
+		_btn_boss_rush.disabled = not br_unlocked
+		_btn_boss_rush.text = "BOSS RUSH ☠" if br_unlocked else "BOSS RUSH (Lvl 10)"
+
+	if _btn_open_skins != null:
+		_btn_open_skins.text = "SKINY (%s)" % save_manager.get_skin_name(save_manager.selected_skin).split(" ")[0].to_upper()
 
 	if btn_upg_squad != null:
 		var cost := save_manager.get_upgrade_cost("start_squad")
@@ -915,16 +1022,21 @@ func _refresh_menu_ui() -> void:
 		]
 		btn_upg_gold.disabled = not save_manager.can_afford_upgrade("gold_value")
 
+	_refresh_upgrades_weapons_and_prestige()
 	_refresh_settings_ui()
 	if missions_panel != null and missions_panel.visible:
 		_rebuild_missions_ui()
+	if _skins_panel != null and _skins_panel.visible:
+		_rebuild_skins_ui()
+	if _bestiary_panel != null and _bestiary_panel.visible:
+		_rebuild_bestiary_ui()
 
 
 func _on_btn_weapon_select_pressed() -> void:
 	if save_manager == null:
 		return
-	var next_w := (save_manager.selected_weapon + 1) % 3
-	for _i in range(3):
+	var next_w := (save_manager.selected_weapon + 1) % WEAPON_COUNT
+	for _i in range(WEAPON_COUNT):
 		if save_manager.is_weapon_unlocked(next_w):
 			save_manager.selected_weapon = next_w
 			save_manager.save_data()
@@ -932,7 +1044,7 @@ func _on_btn_weapon_select_pressed() -> void:
 			if audio_manager != null:
 				audio_manager.play("ui_click", -6.0, 0.04, 40)
 			return
-		next_w = (next_w + 1) % 3
+		next_w = (next_w + 1) % WEAPON_COUNT
 
 
 func _refresh_settings_ui() -> void:
@@ -985,6 +1097,57 @@ func _rebuild_missions_ui() -> void:
 		return
 	for child in missions_list_vbox.get_children():
 		child.queue_free()
+
+	if _btn_tab_missions != null:
+		var m_dot := " ●" if mission_manager.has_claimable_mission() else ""
+		_btn_tab_missions.text = "MISJE%s" % m_dot
+		_btn_tab_missions.disabled = (_missions_tab_idx == 0)
+	if _btn_tab_challenges != null:
+		var c_dot := " ●" if mission_manager.has_claimable_challenge() else ""
+		_btn_tab_challenges.text = "WYZWANIA DNIA%s" % c_dot
+		_btn_tab_challenges.disabled = (_missions_tab_idx == 1)
+
+	if _missions_tab_idx == 1:
+		var challenges := mission_manager.get_challenges()
+		for i in range(challenges.size()):
+			var c: Dictionary = challenges[i]
+			var prog := int(c.get("progress", 0))
+			var tgt := int(c.get("target", 1))
+			var reward := int(c.get("reward", 80))
+			var claimed := bool(c.get("claimed", false))
+			var done := (prog >= tgt) and (not claimed)
+
+			var row := VBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+
+			var lbl := Label.new()
+			lbl.text = "%s   (%d / %d)" % [str(c.get("title", "Wyzwanie")), prog, tgt]
+			lbl.add_theme_font_size_override("font_size", 26)
+			row.add_child(lbl)
+
+			var bar := ProgressBar.new()
+			bar.custom_minimum_size = Vector2(0, 20)
+			bar.max_value = tgt
+			bar.value = prog
+			bar.show_percentage = false
+			row.add_child(bar)
+
+			var btn := Button.new()
+			btn.custom_minimum_size = Vector2(0, 62)
+			btn.add_theme_font_size_override("font_size", 24)
+			btn.disabled = not done
+			if claimed:
+				btn.text = "ODEBRANO ✓"
+			elif done:
+				btn.text = "ODBIERZ +%d zł" % reward
+			else:
+				btn.text = "Nagroda dzienna: +%d zł" % reward
+			var slot_idx := i
+			btn.pressed.connect(func() -> void: _on_claim_challenge_pressed(slot_idx))
+			row.add_child(btn)
+
+			missions_list_vbox.add_child(row)
+		return
 
 	var missions := mission_manager.get_missions()
 	for i in range(missions.size()):
@@ -1342,6 +1505,18 @@ func _on_claim_mission_pressed(slot_idx: int) -> void:
 		_refresh_menu_ui()
 
 
+func _on_claim_challenge_pressed(slot_idx: int) -> void:
+	if mission_manager == null:
+		return
+	var reward := mission_manager.claim_challenge(slot_idx)
+	if reward > 0:
+		if audio_manager != null:
+			audio_manager.play("gold", -4.0, 0.05, 40)
+			audio_manager.vibrate(35)
+		_rebuild_missions_ui()
+		_refresh_menu_ui()
+
+
 func _on_btn_upg_squad_pressed() -> void:
 	if save_manager != null and save_manager.buy_upgrade("start_squad"):
 		if audio_manager != null:
@@ -1419,6 +1594,8 @@ func _on_btn_end_primary_pressed() -> void:
 	_click()
 	if _current_level != null and _current_level.is_endless:
 		_start_run_with_config(LevelConfig.get_endless())
+	elif _current_level != null and _current_level.is_boss_rush:
+		_start_run_with_config(LevelConfig.get_boss_rush())
 	else:
 		var lvl_id := save_manager.selected_level if save_manager != null else 1
 		_start_run_with_config(LevelConfig.get_level(lvl_id))
@@ -1567,6 +1744,7 @@ func _on_btn_reset_save_pressed() -> void:
 		mission_manager.setup(save_manager)
 	if squad != null and squad.formation != null:
 		squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
+		squad.formation.apply_skin(save_manager.selected_skin)
 	_refresh_menu_ui()
 
 
@@ -1591,6 +1769,7 @@ func _on_btn_import_save_pressed() -> void:
 			mission_manager.setup(save_manager)
 		if squad != null and squad.formation != null:
 			squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
+			squad.formation.apply_skin(save_manager.selected_skin)
 		_refresh_menu_ui()
 		if save_status_label != null:
 			save_status_label.text = "Wczytano zapis ze schowka! ✓"
@@ -1782,3 +1961,499 @@ func _on_btn_exit_dev_pressed() -> void:
 		if squad != null and squad.formation != null:
 			squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
 	_refresh_menu_ui()
+
+
+# --- Dynamic UI (Built under UI/RootControl without touching scenes/main.tscn) ---
+
+func _setup_dynamic_ui() -> void:
+	var ui_root := get_node_or_null("UI/RootControl") as Control
+	if ui_root == null:
+		return
+	_setup_menu_extra_ui()
+	_setup_upgrades_weapons_and_prestige()
+	_setup_missions_tabs()
+	_setup_skins_modal(ui_root)
+	_setup_bestiary_modal(ui_root)
+	_setup_prestige_modal(ui_root)
+
+
+func _make_card_style() -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.055, 0.08, 0.14, 0.94)
+	st.border_color = Color(0.28, 0.65, 0.95, 0.75)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(22)
+	st.set_content_margin_all(26)
+	return st
+
+
+func _setup_menu_extra_ui() -> void:
+	if menu_panel == null:
+		return
+	var title_banner := menu_panel.get_node_or_null("TitleBanner") as VBoxContainer
+	if title_banner != null:
+		_prestige_badge_label = Label.new()
+		_prestige_badge_label.name = "PrestigeBadgeLabel"
+		_prestige_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_prestige_badge_label.add_theme_font_size_override("font_size", 24)
+		_prestige_badge_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.25, 1.0))
+		_prestige_badge_label.visible = false
+		title_banner.add_child(_prestige_badge_label)
+
+	var bottom_dock := menu_panel.get_node_or_null("BottomDock") as Control
+	var dock_vbox := menu_panel.get_node_or_null("BottomDock/VBox") as VBoxContainer
+	if bottom_dock != null:
+		bottom_dock.offset_top = -556.0
+	if dock_vbox != null:
+		var extra_row := HBoxContainer.new()
+		extra_row.name = "MenuExtraRow"
+		extra_row.add_theme_constant_override("separation", 12)
+		dock_vbox.add_child(extra_row)
+
+		_btn_boss_rush = Button.new()
+		_btn_boss_rush.name = "BtnBossRush"
+		_btn_boss_rush.custom_minimum_size = Vector2(0, 68)
+		_btn_boss_rush.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_btn_boss_rush.add_theme_font_size_override("font_size", 22)
+		_btn_boss_rush.text = "BOSS RUSH ☠"
+		_btn_boss_rush.pressed.connect(_on_btn_boss_rush_pressed)
+		extra_row.add_child(_btn_boss_rush)
+
+		_btn_open_skins = Button.new()
+		_btn_open_skins.name = "BtnOpenSkins"
+		_btn_open_skins.custom_minimum_size = Vector2(0, 68)
+		_btn_open_skins.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_btn_open_skins.add_theme_font_size_override("font_size", 22)
+		_btn_open_skins.text = "SKINY"
+		_btn_open_skins.pressed.connect(_on_btn_open_skins_pressed)
+		extra_row.add_child(_btn_open_skins)
+
+		_btn_open_bestiary = Button.new()
+		_btn_open_bestiary.name = "BtnOpenBestiary"
+		_btn_open_bestiary.custom_minimum_size = Vector2(0, 68)
+		_btn_open_bestiary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_btn_open_bestiary.add_theme_font_size_override("font_size", 22)
+		_btn_open_bestiary.text = "BESTIARIUSZ"
+		_btn_open_bestiary.pressed.connect(_on_btn_open_bestiary_pressed)
+		extra_row.add_child(_btn_open_bestiary)
+
+
+func _setup_upgrades_weapons_and_prestige() -> void:
+	if upgrades_panel == null:
+		return
+	var vbox := upgrades_panel.get_node_or_null("Center/Card/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	vbox.add_theme_constant_override("separation", 14)
+
+	var close_btn := vbox.get_node_or_null("BtnCloseUpgrades")
+	var insert_idx := close_btn.get_index() if close_btn != null else vbox.get_child_count()
+
+	var w_header := Label.new()
+	w_header.text = "WYBÓR BRONI (TAKTYCZNE SIDEGRADE'Y)"
+	w_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	w_header.add_theme_font_size_override("font_size", 24)
+	w_header.add_theme_color_override("font_color", Color(0.45, 0.90, 1.0, 1.0))
+	vbox.add_child(w_header)
+	vbox.move_child(w_header, insert_idx)
+	insert_idx += 1
+
+	var w_grid := GridContainer.new()
+	w_grid.name = "WeaponSelectorGrid"
+	w_grid.columns = 3
+	w_grid.add_theme_constant_override("h_separation", 10)
+	w_grid.add_theme_constant_override("v_separation", 10)
+	vbox.add_child(w_grid)
+	vbox.move_child(w_grid, insert_idx)
+	insert_idx += 1
+
+	_weapon_grid_buttons.clear()
+	for w_info in WEAPON_INFO:
+		var wid := int(w_info["id"])
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 64)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.add_theme_font_size_override("font_size", 19)
+		btn.pressed.connect(func() -> void: _on_select_weapon_from_upgrades(wid))
+		w_grid.add_child(btn)
+		_weapon_grid_buttons.append(btn)
+
+	_weapon_desc_label = Label.new()
+	_weapon_desc_label.name = "WeaponDescLabel"
+	_weapon_desc_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_weapon_desc_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_weapon_desc_label.custom_minimum_size = Vector2(0, 52)
+	_weapon_desc_label.add_theme_font_size_override("font_size", 20)
+	_weapon_desc_label.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0, 0.95))
+	vbox.add_child(_weapon_desc_label)
+	vbox.move_child(_weapon_desc_label, insert_idx)
+	insert_idx += 1
+
+	_btn_prestige = Button.new()
+	_btn_prestige.name = "BtnPrestige"
+	_btn_prestige.custom_minimum_size = Vector2(0, 68)
+	_btn_prestige.add_theme_font_size_override("font_size", 22)
+	_btn_prestige.text = "★ ODRODZENIE / PRESTIŻ (Odblokuj na Lvl 50)"
+	_btn_prestige.pressed.connect(_on_btn_prestige_pressed)
+	vbox.add_child(_btn_prestige)
+	vbox.move_child(_btn_prestige, insert_idx)
+
+
+func _refresh_upgrades_weapons_and_prestige() -> void:
+	if save_manager == null:
+		return
+	for i in range(mini(_weapon_grid_buttons.size(), WEAPON_INFO.size())):
+		var btn := _weapon_grid_buttons[i]
+		var w_info: Dictionary = WEAPON_INFO[i]
+		var wid := int(w_info["id"])
+		var unlocked := save_manager.is_weapon_unlocked(wid)
+		var is_sel := (save_manager.selected_weapon == wid)
+		btn.disabled = not unlocked
+		if is_sel:
+			btn.text = "✓ %s" % str(w_info["name"])
+			btn.add_theme_color_override("font_color", Color(0.35, 1.0, 0.60, 1.0))
+		elif unlocked:
+			btn.text = str(w_info["name"])
+			btn.remove_theme_color_override("font_color")
+		else:
+			btn.text = "🔒 %s (Lvl %d)" % [str(w_info["name"]), int(w_info["unlock_lvl"])]
+			btn.remove_theme_color_override("font_color")
+
+	if _weapon_desc_label != null:
+		var sel := clampi(save_manager.selected_weapon, 0, WEAPON_INFO.size() - 1)
+		var info: Dictionary = WEAPON_INFO[sel]
+		_weapon_desc_label.text = "%s: %s" % [str(info["name"]), str(info["desc"])]
+
+	if _btn_prestige != null:
+		var can_p := save_manager.can_prestige()
+		_btn_prestige.disabled = not can_p
+		if can_p:
+			_btn_prestige.text = "★ ODRODZENIE (PRESTIŻ %d → %d: +%d%% DMG i Złota)" % [
+				save_manager.prestige_level, save_manager.prestige_level + 1, (save_manager.prestige_level + 1) * 25
+			]
+		else:
+			_btn_prestige.text = "★ ODRODZENIE / PRESTIŻ (Odblokuj na Lvl 50)"
+
+
+func _on_select_weapon_from_upgrades(weapon_id: int) -> void:
+	if save_manager == null or not save_manager.is_weapon_unlocked(weapon_id):
+		return
+	save_manager.selected_weapon = weapon_id
+	save_manager.save_data()
+	if audio_manager != null:
+		audio_manager.play("ui_click", -6.0, 0.04, 40)
+	_refresh_menu_ui()
+
+
+func _setup_missions_tabs() -> void:
+	if missions_panel == null:
+		return
+	var vbox := missions_panel.get_node_or_null("Center/Card/VBox") as VBoxContainer
+	if vbox == null or missions_list_vbox == null:
+		return
+	var tab_row := HBoxContainer.new()
+	tab_row.name = "MissionsTabsRow"
+	tab_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(tab_row)
+	vbox.move_child(tab_row, missions_list_vbox.get_index())
+
+	_btn_tab_missions = Button.new()
+	_btn_tab_missions.custom_minimum_size = Vector2(0, 62)
+	_btn_tab_missions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_tab_missions.add_theme_font_size_override("font_size", 24)
+	_btn_tab_missions.text = "MISJE"
+	_btn_tab_missions.pressed.connect(func() -> void:
+		_click()
+		_missions_tab_idx = 0
+		_rebuild_missions_ui()
+	)
+	tab_row.add_child(_btn_tab_missions)
+
+	_btn_tab_challenges = Button.new()
+	_btn_tab_challenges.custom_minimum_size = Vector2(0, 62)
+	_btn_tab_challenges.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_tab_challenges.add_theme_font_size_override("font_size", 24)
+	_btn_tab_challenges.text = "WYZWANIA DNIA"
+	_btn_tab_challenges.pressed.connect(func() -> void:
+		_click()
+		_missions_tab_idx = 1
+		_rebuild_missions_ui()
+	)
+	tab_row.add_child(_btn_tab_challenges)
+
+
+func _build_modal_shell(panel_name: String, title_text: String, title_color: Color, card_width: float = 900.0) -> Dictionary:
+	var panel := Control.new()
+	panel.name = panel_name
+	panel.visible = false
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+
+	var backdrop := ColorRect.new()
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.02, 0.04, 0.08, 0.72)
+	panel.add_child(backdrop)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(card_width, 0)
+	card.add_theme_stylebox_override("panel", _make_card_style())
+	center.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 18)
+	card.add_child(vbox)
+
+	var title := Label.new()
+	title.text = title_text
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", title_color)
+	vbox.add_child(title)
+
+	return {"panel": panel, "vbox": vbox}
+
+
+func _setup_skins_modal(ui_root: Control) -> void:
+	var shell := _build_modal_shell("SkinsPanel", "SKINY ODDZIAŁU", Color(0.42, 0.92, 1.0, 1.0), 880.0)
+	_skins_panel = shell["panel"]
+	var vbox: VBoxContainer = shell["vbox"]
+	ui_root.add_child(_skins_panel)
+
+	_skins_gold_label = Label.new()
+	_skins_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_skins_gold_label.add_theme_font_size_override("font_size", 30)
+	_skins_gold_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.45, 1.0))
+	vbox.add_child(_skins_gold_label)
+
+	_skins_list_vbox = VBoxContainer.new()
+	_skins_list_vbox.add_theme_constant_override("separation", 14)
+	vbox.add_child(_skins_list_vbox)
+
+	var btn_close := Button.new()
+	btn_close.custom_minimum_size = Vector2(0, 78)
+	btn_close.add_theme_font_size_override("font_size", 30)
+	btn_close.text = "ZAMKNIJ"
+	btn_close.pressed.connect(func() -> void:
+		_click()
+		if _skins_panel != null:
+			_skins_panel.visible = false
+	)
+	vbox.add_child(btn_close)
+
+
+func _rebuild_skins_ui() -> void:
+	if _skins_list_vbox == null or save_manager == null:
+		return
+	if _skins_gold_label != null:
+		_skins_gold_label.text = "TWOJE ZŁOTO: ∞ (TRYB DEV)" if save_manager.dev_mode else "TWOJE ZŁOTO: %d" % save_manager.total_gold
+	for child in _skins_list_vbox.get_children():
+		child.queue_free()
+
+	for sid in range(4):
+		var s_name := save_manager.get_skin_name(sid)
+		var cost := save_manager.get_skin_cost(sid)
+		var unlocked := save_manager.is_skin_unlocked(sid)
+		var is_sel := (save_manager.selected_skin == sid)
+
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 82)
+		btn.add_theme_font_size_override("font_size", 26)
+		if is_sel:
+			btn.text = "✓ %s  (AKTYWNY)" % s_name.to_upper()
+			btn.disabled = true
+		elif unlocked:
+			btn.text = "%s  •  WYBIERZ" % s_name.to_upper()
+		else:
+			btn.text = "🔒 %s  •  ODBLOKUJ ZA %d zł" % [s_name.to_upper(), cost]
+			btn.disabled = (not save_manager.dev_mode) and (save_manager.total_gold < cost)
+		var skin_id := sid
+		btn.pressed.connect(func() -> void: _on_skin_button_pressed(skin_id))
+		_skins_list_vbox.add_child(btn)
+
+
+func _on_skin_button_pressed(skin_id: int) -> void:
+	if save_manager == null:
+		return
+	if save_manager.unlock_or_select_skin(skin_id):
+		if squad != null and squad.formation != null:
+			squad.formation.apply_skin(save_manager.selected_skin)
+		if audio_manager != null:
+			audio_manager.play("gate_good", -5.0, 0.05, 50)
+		_rebuild_skins_ui()
+		_refresh_menu_ui()
+
+
+func _setup_bestiary_modal(ui_root: Control) -> void:
+	var shell := _build_modal_shell("BestiaryPanel", "BESTIARIUSZ", Color(1.0, 0.62, 0.35, 1.0), 920.0)
+	_bestiary_panel = shell["panel"]
+	var vbox: VBoxContainer = shell["vbox"]
+	ui_root.add_child(_bestiary_panel)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 860)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+
+	_bestiary_list_vbox = VBoxContainer.new()
+	_bestiary_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bestiary_list_vbox.add_theme_constant_override("separation", 12)
+	scroll.add_child(_bestiary_list_vbox)
+
+	var btn_close := Button.new()
+	btn_close.custom_minimum_size = Vector2(0, 78)
+	btn_close.add_theme_font_size_override("font_size", 30)
+	btn_close.text = "ZAMKNIJ"
+	btn_close.pressed.connect(func() -> void:
+		_click()
+		if _bestiary_panel != null:
+			_bestiary_panel.visible = false
+	)
+	vbox.add_child(btn_close)
+
+
+func _rebuild_bestiary_ui() -> void:
+	if _bestiary_list_vbox == null or save_manager == null:
+		return
+	for child in _bestiary_list_vbox.get_children():
+		child.queue_free()
+
+	for entry in BESTIARY_ENTRIES:
+		var key := str(entry["key"])
+		var kills := save_manager.get_bestiary_kills(key)
+		var is_boss := bool(entry.get("is_boss", false))
+
+		var card := PanelContainer.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.10, 0.08, 0.14, 0.90) if is_boss else Color(0.08, 0.12, 0.18, 0.90)
+		st.border_color = Color(0.95, 0.45, 0.35, 0.7) if is_boss else Color(0.30, 0.55, 0.85, 0.55)
+		st.set_border_width_all(2)
+		st.set_corner_radius_all(12)
+		st.set_content_margin_all(14)
+		card.add_theme_stylebox_override("panel", st)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		card.add_child(row)
+
+		var left := VBoxContainer.new()
+		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		left.add_theme_constant_override("separation", 2)
+		row.add_child(left)
+
+		var name_lbl := Label.new()
+		name_lbl.text = str(entry["name"])
+		name_lbl.add_theme_font_size_override("font_size", 24)
+		name_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.45, 1.0) if is_boss else Color(0.85, 0.95, 1.0, 1.0))
+		left.add_child(name_lbl)
+
+		var desc_lbl := Label.new()
+		desc_lbl.text = str(entry["desc"])
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.add_theme_font_size_override("font_size", 18)
+		desc_lbl.add_theme_color_override("font_color", Color(0.72, 0.80, 0.90, 0.9))
+		left.add_child(desc_lbl)
+
+		var count_lbl := Label.new()
+		count_lbl.text = "%d" % kills
+		count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		count_lbl.add_theme_font_size_override("font_size", 32)
+		count_lbl.add_theme_color_override("font_color", Color(1.0, 0.88, 0.35, 1.0) if kills > 0 else Color(0.5, 0.55, 0.65, 0.8))
+		row.add_child(count_lbl)
+
+		_bestiary_list_vbox.add_child(card)
+
+
+func _setup_prestige_modal(ui_root: Control) -> void:
+	var shell := _build_modal_shell("PrestigePanel", "★ ODRODZENIE (PRESTIŻ) ★", Color(1.0, 0.84, 0.25, 1.0), 880.0)
+	_prestige_panel = shell["panel"]
+	var vbox: VBoxContainer = shell["vbox"]
+	ui_root.add_child(_prestige_panel)
+
+	_prestige_info_label = Label.new()
+	_prestige_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prestige_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_prestige_info_label.add_theme_font_size_override("font_size", 24)
+	_prestige_info_label.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 1.0))
+	vbox.add_child(_prestige_info_label)
+
+	var btn_confirm := Button.new()
+	btn_confirm.custom_minimum_size = Vector2(0, 82)
+	btn_confirm.add_theme_font_size_override("font_size", 28)
+	btn_confirm.text = "POTWIERDŹ ODRODZENIE ★"
+	var ok_st := StyleBoxFlat.new()
+	ok_st.bg_color = Color(0.75, 0.45, 0.10, 1.0)
+	ok_st.set_corner_radius_all(14)
+	btn_confirm.add_theme_stylebox_override("normal", ok_st)
+	btn_confirm.pressed.connect(_on_confirm_prestige_pressed)
+	vbox.add_child(btn_confirm)
+
+	var btn_cancel := Button.new()
+	btn_cancel.custom_minimum_size = Vector2(0, 74)
+	btn_cancel.add_theme_font_size_override("font_size", 28)
+	btn_cancel.text = "ANULUJ"
+	btn_cancel.pressed.connect(func() -> void:
+		_click()
+		if _prestige_panel != null:
+			_prestige_panel.visible = false
+	)
+	vbox.add_child(btn_cancel)
+
+
+func _on_btn_boss_rush_pressed() -> void:
+	_click()
+	if save_manager != null and (save_manager.dev_mode or save_manager.unlocked_level >= 10):
+		_start_run_with_config(LevelConfig.get_boss_rush())
+
+
+func _on_btn_open_skins_pressed() -> void:
+	_click()
+	_rebuild_skins_ui()
+	if _skins_panel != null:
+		_skins_panel.visible = true
+
+
+func _on_btn_open_bestiary_pressed() -> void:
+	_click()
+	_rebuild_bestiary_ui()
+	if _bestiary_panel != null:
+		_bestiary_panel.visible = true
+
+
+func _on_btn_prestige_pressed() -> void:
+	_click()
+	if save_manager == null or not save_manager.can_prestige():
+		return
+	if _prestige_info_label != null:
+		var next_p := save_manager.prestige_level + 1
+		_prestige_info_label.text = (
+			"Czy na pewno chcesz dokonać Odrodzenia na Prestiż %d?\n\n"
+			+ "ZYSKASZ NA STAŁE:\n"
+			+ "• +%d%% Obrażeń i +%d%% Złota (łącznie)\n\n"
+			+ "ZACHOWASZ:\n"
+			+ "• Odblokowane Skiny i Bestiariusz\n\n"
+			+ "ZRESETUJE SIĘ:\n"
+			+ "• Poziomy (powrót do Level 1), Złoto, Stałe Ulepszenia i Wybrana Broń."
+		) % [next_p, next_p * 25, next_p * 25]
+	if _prestige_panel != null:
+		_prestige_panel.visible = true
+
+
+func _on_confirm_prestige_pressed() -> void:
+	if save_manager == null:
+		return
+	if save_manager.perform_prestige():
+		if _prestige_panel != null:
+			_prestige_panel.visible = false
+		if upgrades_panel != null:
+			upgrades_panel.visible = false
+		if squad != null and squad.formation != null:
+			squad.formation.set_soldier_count(save_manager.get_starting_soldiers(), true)
+			squad.formation.apply_skin(save_manager.selected_skin)
+		if audio_manager != null:
+			audio_manager.play("victory", -3.0, 0.0, 150)
+			audio_manager.vibrate(60)
+		_refresh_menu_ui()
+

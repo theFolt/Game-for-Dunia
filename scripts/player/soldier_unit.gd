@@ -23,6 +23,7 @@ var _shoot_flash_on: bool = false
 var _recoil_amount: float = 0.0
 var _death_progress: float = 0.0
 var _shield_active: bool = false
+var _skin_id: int = 0
 
 var _visual_root: Node3D
 var _shadow: MeshInstance3D
@@ -37,6 +38,7 @@ var _right_leg_pivot: Node3D
 var _flash_meshes: Array[MeshInstance3D] = []
 
 static var _hit_flash_material: StandardMaterial3D
+static var _skin_materials: Dictionary = {}
 
 
 func _ready() -> void:
@@ -59,6 +61,8 @@ func _ready() -> void:
 		_shield_bubble.visible = _shield_active
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = false
+	if _skin_id != 0:
+		apply_skin(_skin_id)
 
 
 func _collect_flash_meshes() -> void:
@@ -262,3 +266,87 @@ func set_animation_state(anim_name: StringName) -> void:
 		_anim_state = anim_name
 		if anim_name != &"shoot" and _muzzle_flash != null:
 			_muzzle_flash.visible = false
+
+
+static func _ensure_skin_materials() -> void:
+	if not _skin_materials.is_empty():
+		return
+	# 1 = Desert (Pustynny Komandos)
+	var desert_torso := StandardMaterial3D.new()
+	desert_torso.albedo_color = Color(0.84, 0.72, 0.50, 1.0)
+	desert_torso.roughness = 0.78
+	var desert_shorts := StandardMaterial3D.new()
+	desert_shorts.albedo_color = Color(0.46, 0.44, 0.26, 1.0)
+	desert_shorts.roughness = 0.75
+	var desert_boot := StandardMaterial3D.new()
+	desert_boot.albedo_color = Color(0.52, 0.38, 0.22, 1.0)
+	desert_boot.roughness = 0.72
+	_skin_materials[1] = {"torso": desert_torso, "shorts": desert_shorts, "boot": desert_boot}
+
+	# 2 = Arctic (Arktyczny Saper)
+	var arctic_torso := StandardMaterial3D.new()
+	arctic_torso.albedo_color = Color(0.88, 0.94, 0.99, 1.0)
+	arctic_torso.roughness = 0.65
+	var arctic_shorts := StandardMaterial3D.new()
+	arctic_shorts.albedo_color = Color(0.24, 0.44, 0.62, 1.0)
+	arctic_shorts.roughness = 0.72
+	var arctic_boot := StandardMaterial3D.new()
+	arctic_boot.albedo_color = Color(0.22, 0.28, 0.36, 1.0)
+	arctic_boot.roughness = 0.70
+	_skin_materials[2] = {"torso": arctic_torso, "shorts": arctic_shorts, "boot": arctic_boot}
+
+	# 3 = Cyber (Cyber-Oddział)
+	var cyber_torso := StandardMaterial3D.new()
+	cyber_torso.albedo_color = Color(0.14, 0.17, 0.24, 1.0)
+	cyber_torso.metallic = 0.45
+	cyber_torso.roughness = 0.35
+	cyber_torso.emission_enabled = true
+	cyber_torso.emission = Color(0.08, 0.75, 0.95, 1.0)
+	cyber_torso.emission_energy_multiplier = 0.35
+	var cyber_shorts := StandardMaterial3D.new()
+	cyber_shorts.albedo_color = Color(0.10, 0.62, 0.86, 1.0)
+	cyber_shorts.metallic = 0.35
+	cyber_shorts.roughness = 0.42
+	var cyber_boot := StandardMaterial3D.new()
+	cyber_boot.albedo_color = Color(0.10, 0.12, 0.18, 1.0)
+	cyber_boot.metallic = 0.5
+	cyber_boot.roughness = 0.38
+	_skin_materials[3] = {"torso": cyber_torso, "shorts": cyber_shorts, "boot": cyber_boot}
+
+
+func apply_skin(skin_id: int) -> void:
+	_skin_id = clampi(skin_id, 0, 3)
+	if not is_inside_tree():
+		return
+	_ensure_skin_materials()
+
+	var torso_mat: Material = null
+	var shorts_mat: Material = null
+	var boot_mat: Material = null
+	if _skin_id != 0 and _skin_materials.has(_skin_id):
+		var mats: Dictionary = _skin_materials[_skin_id]
+		torso_mat = mats["torso"]
+		shorts_mat = mats["shorts"]
+		boot_mat = mats["boot"]
+
+	var torso := get_node_or_null("Visual/TorsoPivot/Torso") as MeshInstance3D
+	if torso != null:
+		torso.set_surface_override_material(0, torso_mat)
+
+	for path in [
+		"Visual/TorsoPivot/WaistShorts",
+		"Visual/LeftLegPivot/LeftShortsLeg",
+		"Visual/RightLegPivot/RightShortsLeg",
+	]:
+		var m := get_node_or_null(path) as MeshInstance3D
+		if m != null:
+			m.set_surface_override_material(0, shorts_mat)
+
+	for path in [
+		"Visual/LeftLegPivot/LeftBoot",
+		"Visual/RightLegPivot/RightBoot",
+	]:
+		var m := get_node_or_null(path) as MeshInstance3D
+		if m != null:
+			m.set_surface_override_material(0, boot_mat)
+
