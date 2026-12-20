@@ -142,6 +142,7 @@ var _pending_gold_rush: bool = false
 var _perk_triggered: bool = false
 var _perk_next_endless_wave: int = 3
 var _offered_perks: Array[int] = []
+var _hud_update_timer: float = 0.0
 
 const WEAPON_COUNT: int = 6
 const WEAPON_INFO: Array[Dictionary] = [
@@ -481,7 +482,10 @@ func _process(delta: float) -> void:
 		if _swipe_hint_timer <= 0.0:
 			swipe_hint_label.visible = false
 
-	_update_hud()
+	_hud_update_timer -= delta
+	if _hud_update_timer <= 0.0:
+		_hud_update_timer = 0.10
+		_update_hud()
 
 	# Early/mid-run 3-lane Upgrade Perk Tokens (at 28% progress in Campaign, or every 2 waves in Endless/Boss Rush)
 	if _current_level != null and highway != null and combat != null and lane_spawner != null and _boss_warning_timer <= 0.0:

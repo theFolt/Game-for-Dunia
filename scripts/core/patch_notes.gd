@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.3-beta",
+		"notes": [
+			"Czerwony pasek zdrowia wyświetla się teraz nad każdym przeciwnikiem i płynnie maleje wraz z obrażeniami (naprawiono skalowanie billboardu)",
+			"Optymalizacja wydajności: odświeżanie HUD ograniczone do 10 Hz oraz brak zbędnych alokacji przy strzelaniu",
+			"Optymalizacja kolizji oddziału z zombie (wykorzystanie Z-bucketów i cache pozycji żołnierzy) oraz szybsze czyszczenie list spawnera",
+			"Ukrywanie pasków HP dla odległych zombie we mgle aż do podejścia lub otrzymania obrażeń",
+		],
+	},
+	{
 		"version": "v0.8.2-beta",
 		"notes": [
 			"Znacznie ograniczono częstotliwość czerwonych pól zagrożenia pod graczem (globalny cooldown ataków Plujki, dłuższy czas na reakcję i rzadszy spawn Plujek)",

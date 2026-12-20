@@ -2,6 +2,12 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.3-beta
+- Czerwony pasek zdrowia wyświetla się teraz nad każdym przeciwnikiem (wielkość i wysokość dopasowane do typu zombie) oraz poprawnie maleje wraz ze spadkiem HP (`billboard_keep_scale = true`, wyrównanie do lewej).
+- Optymalizacja HUD (`_update_hud` ograniczone do 10 Hz w `_process`) oraz usunięcie alokacji tablicy `spread_dirs` przy każdej salwie.
+- Optymalizacja kolizji oddziału z zombie (wykorzystanie Z-bucketów i bufora pozycji żołnierzy) oraz throttling i `O(1)` swap-and-pop w `_prune_freed` spawnera.
+- Ukrywanie pasków HP dla odległych zombie we mgle (`z < -42 m`) do momentu zbliżenia lub trafienia.
+
 ## v0.8.2-beta
 - Znacznie ograniczono częstotliwość pojawiania się czerwonych pól AoE pod graczem (globalny cooldown ataków Plujki `2.8 s`, rzadszy spawn Plujek `5%`, dłuższe ostrzeżenie `1.55 s`).
 - Plujki zatrzymują się bliżej oddziału (`-12.5 m` zamiast `-18 m`), dzięki czemu każda broń (w tym Strzelba) może je zestrzelić.

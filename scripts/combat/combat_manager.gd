@@ -95,6 +95,20 @@ const Z_BUCKET_MIN: float = -96.0
 const Z_BUCKET_SIZE: float = 12.0
 const Z_BUCKET_COUNT: int = 10
 var _z_buckets: Array[Array] = []
+var _has_living_zombies_cache: bool = false
+var _soldier_pos_cache: Array[Vector3] = []
+
+static var _SINGLE_DIR: Array[Vector3] = [Vector3.FORWARD]
+static var _TRIPLE_DIRS_SHOTGUN: Array[Vector3] = [
+	Vector3(-0.14, 0.0, -1.0).normalized(),
+	Vector3.FORWARD,
+	Vector3(0.14, 0.0, -1.0).normalized(),
+]
+static var _TRIPLE_DIRS_NORMAL: Array[Vector3] = [
+	Vector3(-0.16, 0.0, -1.0).normalized(),
+	Vector3.FORWARD,
+	Vector3(0.16, 0.0, -1.0).normalized(),
+]
 
 
 func setup(
@@ -507,6 +521,7 @@ func _process(delta: float) -> void:
 
 	_update_auto_fire(delta)
 	_update_giant_squad_fire(delta)
+	_rebuild_z_buckets()
 	_resolve_bullet_collisions()
 	_resolve_lane_object_interactions(delta)
 	_resolve_squad_zombie_collisions()
@@ -683,14 +698,9 @@ func _update_auto_fire(delta: float) -> void:
 	var max_z := _squad.global_position.z - (_shoot_range * _specialist_range_mult * weapon_range_mult)
 	var is_fever := fever_timer > 0.0
 
-	var spread_dirs: Array[Vector3] = [Vector3.FORWARD]
+	var spread_dirs: Array[Vector3] = _SINGLE_DIR
 	if is_triple:
-		var spread_x := 0.14 if is_shotgun else 0.16
-		spread_dirs = [
-			Vector3(-spread_x, 0.0, -1.0).normalized(),
-			Vector3.FORWARD,
-			Vector3(spread_x, 0.0, -1.0).normalized(),
-		]
+		spread_dirs = _TRIPLE_DIRS_SHOTGUN if is_shotgun else _TRIPLE_DIRS_NORMAL
 
 	for i in range(shots):
 		var soldier_idx := mini(count - 1, int(float(i) * step))
@@ -976,6 +986,29 @@ func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void
 		_audio.play("zombie_death", -10.0, 0.14, 50)
 
 
+func _rebuild_z_buckets() -> void:
+	_has_living_zombies_cache = false
+	if _z_buckets.is_empty():
+		for _i in range(Z_BUCKET_COUNT):
+			_z_buckets.append([])
+	else:
+		for b in _z_buckets:
+			b.clear()
+
+	if zombie_pool == null:
+		return
+	var zombies := zombie_pool.get_active_nodes()
+	if zombies.is_empty():
+		return
+
+	for zi in range(zombies.size()):
+		var z_node := zombies[zi] as ZombieUnit
+		if z_node != null and z_node.is_alive:
+			var b_idx := clampi(int((z_node.position.z - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+			_z_buckets[b_idx].append(z_node)
+			_has_living_zombies_cache = true
+
+
 func _resolve_bullet_collisions() -> void:
 	if bullet_pool == null:
 		return
@@ -984,22 +1017,7 @@ func _resolve_bullet_collisions() -> void:
 	if bullets.is_empty():
 		return
 
-	var zombies := zombie_pool.get_active_nodes() if zombie_pool != null else []
-	var has_living_zombies := false
-	if not zombies.is_empty():
-		if _z_buckets.is_empty():
-			for _i in range(Z_BUCKET_COUNT):
-				_z_buckets.append([])
-		else:
-			for b in _z_buckets:
-				b.clear()
-
-		for zi in range(zombies.size()):
-			var z_node := zombies[zi] as ZombieUnit
-			if z_node != null and z_node.is_alive:
-				var b_idx := clampi(int((z_node.position.z - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
-				_z_buckets[b_idx].append(z_node)
-				has_living_zombies = true
+	var has_living_zombies := _has_living_zombies_cache
 
 	var bi := bullets.size() - 1
 	while bi >= 0:
@@ -1386,59 +1404,63 @@ func _apply_squad_loss(amount: int, hit_pos: Vector3) -> void:
 
 
 func _resolve_squad_zombie_collisions() -> void:
-	if zombie_pool == null:
+	if not _has_living_zombies_cache:
 		return
 
 	var soldiers := _squad.formation.get_soldiers()
 	if soldiers.is_empty():
 		return
 
-	var zombies := zombie_pool.get_active_nodes()
+	_soldier_pos_cache.clear()
+	for s_idx in range(soldiers.size()):
+		var soldier := soldiers[s_idx]
+		if is_instance_valid(soldier):
+			_soldier_pos_cache.append(soldier.global_position)
+	if _soldier_pos_cache.is_empty():
+		return
+
 	var squad_z := _squad.global_position.z
+	var b_min := clampi(int((squad_z - 6.5 - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+	var b_max := clampi(int((squad_z + 6.5 - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
 
-	var zi := zombies.size() - 1
-	while zi >= 0:
-		var zombie := zombies[zi] as ZombieUnit
-		zi -= 1
-		if zombie == null or not zombie.is_alive:
-			continue
-
-		if absf(zombie.position.z - squad_z) > (4.5 + zombie.hit_radius):
-			continue
-
-		var zx := zombie.position.x
-		var zz := zombie.position.z
-		var zr := zombie.hit_radius
-
-		for s_idx in range(soldiers.size()):
-			var soldier := soldiers[s_idx]
-			if not is_instance_valid(soldier):
+	for b_idx in range(b_min, b_max + 1):
+		var bucket: Array = _z_buckets[b_idx]
+		for zi in range(bucket.size()):
+			var zombie := bucket[zi] as ZombieUnit
+			if zombie == null or not zombie.is_alive:
 				continue
 
-			var spos := soldier.global_position
-			var dx := zx - spos.x
-			var dz := zz - spos.z
-			var cr := zr + soldier_collision_radius
-			if (dx * dx + dz * dz) <= (cr * cr):
-				var loss := 1
-				if zombie.zombie_type == ZombieUnit.ZombieType.EXPLODER:
-					loss = 2
-					_trigger_aoe_explosion(zombie.position, 4.2, 10.0, 0)
-					zombie.kill()
-					enemies_cleared_total += 1
-				elif zombie.zombie_type == ZombieUnit.ZombieType.BOSS:
-					if not zombie.is_boss_dueling:
-						zombie.start_boss_duel()
-					break
-				else:
-					zombie.kill()
-					enemies_cleared_total += 1
+			if absf(zombie.position.z - squad_z) > (4.5 + zombie.hit_radius):
+				continue
 
-				_apply_squad_loss(loss, spos)
-				if _squad.formation.get_soldier_count() <= 0:
-					_trigger_game_over()
-					return
-				break
+			var zx := zombie.position.x
+			var zz := zombie.position.z
+			var cr := zombie.hit_radius + soldier_collision_radius
+			var cr_sq := cr * cr
+
+			for s_pos in _soldier_pos_cache:
+				var dx := zx - s_pos.x
+				var dz := zz - s_pos.z
+				if (dx * dx + dz * dz) <= cr_sq:
+					var loss := 1
+					if zombie.zombie_type == ZombieUnit.ZombieType.EXPLODER:
+						loss = 2
+						_trigger_aoe_explosion(zombie.position, 4.2, 10.0, 0)
+						zombie.kill()
+						enemies_cleared_total += 1
+					elif zombie.zombie_type == ZombieUnit.ZombieType.BOSS:
+						if not zombie.is_boss_dueling:
+							zombie.start_boss_duel()
+						break
+					else:
+						zombie.kill()
+						enemies_cleared_total += 1
+
+					_apply_squad_loss(loss, s_pos)
+					if _squad.formation.get_soldier_count() <= 0:
+						_trigger_game_over()
+						return
+					break
 
 
 func _trigger_game_over() -> void:

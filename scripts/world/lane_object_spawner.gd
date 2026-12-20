@@ -39,6 +39,7 @@ var _boost_zone_timer: float = 13.5
 var _puddle_timer: float = 10.5
 var _weapon_pickup_timer: float = 14.0
 var _perk_row_counter: int = 0
+var _prune_timer: float = 0.25
 
 var _gate_interval: float = 6.0
 var _giant_interval: float = 16.5
@@ -165,7 +166,10 @@ func _find_clear_lane_pos(base_z: float, min_z_gap: float, min_x_gap: float = 2.
 
 
 func _process(delta: float) -> void:
-	_prune_freed()
+	_prune_timer -= delta
+	if _prune_timer <= 0.0:
+		_prune_timer = 0.25
+		_prune_freed()
 	if not is_active:
 		return
 
@@ -575,6 +579,11 @@ func _prune_freed() -> void:
 
 
 func _prune_array(arr: Array) -> void:
-	for i in range(arr.size() - 1, -1, -1):
+	var i := arr.size() - 1
+	while i >= 0:
 		if not is_instance_valid(arr[i]):
-			arr.remove_at(i)
+			var last_idx := arr.size() - 1
+			if i != last_idx:
+				arr[i] = arr[last_idx]
+			arr.pop_back()
+		i -= 1

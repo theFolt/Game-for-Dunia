@@ -345,12 +345,18 @@ func get_boss_title() -> String:
 func _update_tank_hp_bar() -> void:
 	if _hp_bar_bg == null or _hp_bar_fill == null:
 		return
-	var show_bar := (zombie_type == ZombieType.TANK and is_alive)
+	var show_bar := is_alive and (position.z >= -42.0 or hp < max_hp)
 	_hp_bar_bg.visible = show_bar
 	_hp_bar_fill.visible = show_bar
 	if show_bar:
-		var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
-		_hp_bar_fill.scale.x = maxf(0.01, ratio)
+		var ratio := clampf(hp / maxf(0.01, max_hp), 0.0, 1.0)
+		var bar_y := _base_scale * 1.47
+		var bar_scale_x := clampf(_base_scale / 1.85, 0.65, 1.35)
+		var fill_ratio := maxf(0.01, ratio)
+		_hp_bar_bg.position = Vector3(0.0, bar_y, 0.0)
+		_hp_bar_fill.position = Vector3(-0.69 * (1.0 - fill_ratio) * bar_scale_x, bar_y, 0.03)
+		_hp_bar_bg.scale = Vector3(bar_scale_x, 1.0, 1.0)
+		_hp_bar_fill.scale = Vector3(fill_ratio * bar_scale_x, 1.0, 1.0)
 
 
 func take_damage(amount: float, bypass_shield: bool = false) -> bool:
@@ -481,6 +487,8 @@ func _process(delta: float) -> void:
 
 		# Move toward player at road speed + zombie's own forward ground speed.
 		position.z += (scroll_speed_ref + move_speed) * delta
+		if _hp_bar_bg != null and not _hp_bar_bg.visible and position.z >= -42.0:
+			_update_tank_hp_bar()
 
 		if zombie_type == ZombieType.BOSS:
 			position.x = lerpf(position.x, HighwayConfig.CENTER_LANE_X, 1.0 - exp(-4.0 * delta))
@@ -1285,13 +1293,15 @@ static func _ensure_shared_cache() -> void:
 	# Shared special materials.
 	_mat_hp_bg = StandardMaterial3D.new()
 	_mat_hp_bg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_hp_bg.albedo_color = Color(0.08, 0.08, 0.10, 0.85)
+	_mat_hp_bg.albedo_color = Color(0.08, 0.08, 0.10, 1.0)
 	_mat_hp_bg.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mat_hp_bg.billboard_keep_scale = true
 
 	_mat_hp_fill = StandardMaterial3D.new()
 	_mat_hp_fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_hp_fill.albedo_color = Color(0.95, 0.28, 0.25, 1.0)
+	_mat_hp_fill.albedo_color = Color(0.96, 0.18, 0.16, 1.0)
 	_mat_hp_fill.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_mat_hp_fill.billboard_keep_scale = true
 	_mat_hit_flash = StandardMaterial3D.new()
 	_mat_hit_flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_mat_hit_flash.albedo_color = Color(1.0, 0.42, 0.42, 1.0)
