@@ -77,6 +77,7 @@ static var _biome_beacon_alt_mats: Array[StandardMaterial3D] = []
 
 static var _unit_box: BoxMesh
 static var _unit_cylinder: CylinderMesh
+static var _gantry_cooldown: int = 0
 
 
 func _ready() -> void:
@@ -702,9 +703,14 @@ func randomize_details() -> void:
 			patch.rotation_degrees.y = randf_range(-18.0, 18.0)
 
 	if _gantry_root != null and is_instance_valid(_gantry_root):
-		_gantry_root.visible = (current_biome_id == 0) and (randf() < 0.28)
-		if _gantry_root.visible:
-			_gantry_root.position.z = randf_range(-4.0, 4.0)
+		if _gantry_cooldown > 0:
+			_gantry_cooldown -= 1
+			_gantry_root.visible = false
+		else:
+			_gantry_root.visible = (current_biome_id == 0) and (randf() < 0.08)
+			if _gantry_root.visible:
+				_gantry_cooldown = 8
+				_gantry_root.position.z = randf_range(-4.0, 4.0)
 
 	if _building_mats.is_empty() or current_biome_id != 0:
 		return
