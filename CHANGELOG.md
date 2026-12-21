@@ -2,6 +2,9 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.4-beta-hotfix
+- Znacznie ograniczono częstotliwość pojawiania się bram ze znakami drogowymi nad autostradą (`randf() < 0.08` oraz 8-segmentowy cooldown zapobiegający pojawianiu się bram pod rząd).
+
 ## v0.8.4-beta
 - Dodano 3 nowe biomy zmieniające się co 20 poziomów (cykl 8 biomów): **Neonowa Metropolia** (`101–120`), **Zarośnięta Dżungla** (`121–140`) oraz **Kryształowa Pustka** (`141–160`).
 - Nowa sceneria 3D, drogi, krawężniki, światła oraz cząsteczki pogody dla nowych biomów: cyber-wieże, hologramowe billboardy, neony i iskry; palmy, zarośnięte ruiny świątyń i świetliki; kryształowe formacje, kratery, obeliski i gwiezdny pył.

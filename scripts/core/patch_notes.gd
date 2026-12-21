@@ -5,6 +5,12 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.4-beta-hotfix",
+		"notes": [
+			"Znacznie ograniczono częstotliwość pojawiania się bram ze znakami nad autostradą oraz dodano cooldown między nimi",
+		],
+	},
+	{
 		"version": "v0.8.4-beta",
 		"notes": [
 			"Dodano 3 nowe biomy zmieniające się co 20 poziomów: Neonowa Metropolia (101-120), Zarośnięta Dżungla (121-140) i Kryształowa Pustka (141-160)",
