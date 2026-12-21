@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.5-beta",
+		"notes": [
+			"Naprawiono aktualizację pasków zdrowia przy obrażeniach dla wszystkich typów przeciwników (nie tylko Tanka)",
+			"Optymalizacja Endless na wysokich falach (limit 68 żywych zombie, Z-buckety dla wybuchów/łuku, limit przebicia +4)",
+			"Mocniejsze skalowanie trudności w Endless: szybszy wzrost HP od 9. fali, Nosiciele od 4. fali, rosnące tempo autostrady i Mini-Boss co 5. falę",
+			"Zbalansowano częstotliwość i moc perków w trybie Endless",
+		],
+	},
+	{
 		"version": "v0.8.4-beta-hotfix",
 		"notes": [
 			"Znacznie ograniczono częstotliwość pojawiania się bram ze znakami nad autostradą oraz dodano cooldown między nimi",

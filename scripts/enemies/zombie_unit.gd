@@ -375,9 +375,8 @@ func apply_damage(amount: float, bypass_shield: bool = false) -> bool:
 	_hit_flash_timer = HIT_FLASH_DURATION
 	_set_hit_flash(true)
 
-	if zombie_type == ZombieType.TANK:
-		_update_tank_hp_bar()
-	elif zombie_type == ZombieType.BOSS and not boss_enraged and hp <= max_hp * 0.40 and hp > 0.0:
+	_update_tank_hp_bar()
+	if zombie_type == ZombieType.BOSS and not boss_enraged and hp <= max_hp * 0.40 and hp > 0.0:
 		boss_enraged = true
 
 	# Light knockback along -Z (disabled for dueling Boss and stopped Spitter so they stay planted).

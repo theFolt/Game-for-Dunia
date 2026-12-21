@@ -26,6 +26,7 @@ signal game_over(total_kills: int, wave_reached: int, run_gold: int)
 @export var wave_duration: float = 16.0
 @export var min_spawn_interval: float = 0.48
 @export var soldier_collision_radius: float = 0.36
+const MAX_ALIVE_ZOMBIES: int = 68
 
 @onready var bullet_pool: ObjectPool = $BulletPool
 @onready var zombie_pool: ObjectPool = $ZombiePool
@@ -260,9 +261,14 @@ func spawn_mini_boss() -> void:
 	if not boss.boss_special_attack.is_connected(_on_boss_special_attack):
 		boss.boss_special_attack.connect(_on_boss_special_attack)
 	var boss_diff := _level_cfg.difficulty * (1.0 + float(maxi(0, boss_rush_wave - 1)) * 0.25)
+	if _level_cfg.is_endless:
+		var end_scale := 1.0 + float(current_wave - 1) * 0.16
+		if current_wave > 8:
+			end_scale *= pow(1.13, float(current_wave - 8))
+		boss_diff = _level_cfg.difficulty * minf(1000000.0, end_scale)
 	boss.activate(zombie_pool, ZombieUnit.ZombieType.BOSS, spawn_pos, boss_diff, scroll_speed)
 	_register_spawned_zombie(boss)
-	var v_idx := ((boss_rush_wave - 1) % 5) if boss_rush_wave > 0 else (maxi(0, (_level_cfg.level_id / 5) - 1) % 5)
+	var v_idx := ((boss_rush_wave - 1) % 5) if boss_rush_wave > 0 else (((maxi(1, current_wave / 5) - 1) % 5) if _level_cfg.is_endless else (maxi(0, (_level_cfg.level_id / 5) - 1) % 5))
 	boss.set_boss_variant(v_idx as ZombieUnit.BossVariant)
 	active_boss = boss
 	boss_spawned.emit(boss)
@@ -462,16 +468,29 @@ func _clear_lane_hazards() -> void:
 
 
 func apply_perk(perk_id: int) -> void:
+	var is_endless := _level_cfg != null and _level_cfg.is_endless
 	match perk_id:
 		0:
-			_perk_damage_mult *= 1.35
-			FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "+35% OBRAŻEŃ!", Color(1.0, 0.45, 0.25, 1.0), 96)
+			if is_endless:
+				_perk_damage_mult *= 1.22
+				FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "+22% OBRAŻEŃ!", Color(1.0, 0.45, 0.25, 1.0), 96)
+			else:
+				_perk_damage_mult *= 1.35
+				FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "+35% OBRAŻEŃ!", Color(1.0, 0.45, 0.25, 1.0), 96)
 		1:
-			_perk_fire_rate_mult *= 1.25
-			FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "+25% SZYBKOSTRZ.!", Color(0.35, 0.92, 1.0, 1.0), 96)
+			if is_endless:
+				_perk_fire_rate_mult *= 1.15
+				FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "+15% SZYBKOSTRZ.!", Color(0.35, 0.92, 1.0, 1.0), 96)
+			else:
+				_perk_fire_rate_mult *= 1.25
+				FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "+25% SZYBKOSTRZ.!", Color(0.35, 0.92, 1.0, 1.0), 96)
 		2:
-			_perk_pierce_bonus += 1
-			FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "RYKOSZET +1!", Color(0.45, 0.85, 1.0, 1.0), 96)
+			if _perk_pierce_bonus >= 4:
+				_perk_damage_mult *= 1.15
+				FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "+15% OBRAŻEŃ!", Color(1.0, 0.45, 0.25, 1.0), 96)
+			else:
+				_perk_pierce_bonus += 1
+				FloatingPopup.spawn(self, Vector3(0.0, 2.0, -2.0), "RYKOSZET +1!", Color(0.45, 0.85, 1.0, 1.0), 96)
 		3:
 			_perk_gold_mult *= 1.25
 			_perk_magnet_bonus += 1.6
@@ -533,6 +552,12 @@ func _update_wave_progression(delta: float) -> void:
 		_wave_timer -= wave_duration
 		current_wave += 1
 		wave_changed.emit(current_wave)
+		if _level_cfg != null and _level_cfg.is_endless:
+			if _highway != null and not is_boss_dueling:
+				_highway.scroll_speed = minf(11.5, 7.5 + float(current_wave - 1) * 0.12)
+			if current_wave % 5 == 0 and not is_boss_dueling and active_boss == null:
+				boss_already_spawned = false
+				spawn_mini_boss()
 
 
 func _update_zombie_spawner(delta: float) -> void:
@@ -543,14 +568,25 @@ func _update_zombie_spawner(delta: float) -> void:
 	if _spawn_timer > 0.0:
 		return
 
+	if get_alive_enemy_count() >= MAX_ALIVE_ZOMBIES:
+		_spawn_timer = 0.35
+		return
+
 	var interval := maxf(min_spawn_interval, _level_cfg.base_spawn_interval - float(current_wave - 1) * 0.09)
 	_spawn_timer = interval * randf_range(0.85, 1.15)
 	_spawn_zombie_pack()
 
 
 func _spawn_zombie_pack() -> void:
+	if get_alive_enemy_count() >= MAX_ALIVE_ZOMBIES:
+		return
 	var pack_size := mini(9, 2 + int(floor(float(current_wave) * 0.7)) + int(floor(_level_cfg.difficulty * 0.8)) + randi_range(0, 1))
 	var hp_mult := _level_cfg.difficulty * (1.0 + float(current_wave - 1) * 0.10)
+	if _level_cfg.is_endless:
+		var base_scale := 1.0 + float(current_wave - 1) * 0.16
+		if current_wave > 8:
+			base_scale *= pow(1.13, float(current_wave - 8))
+		hp_mult = _level_cfg.difficulty * minf(1000000.0, base_scale)
 	var scroll_speed := _highway.scroll_speed if _highway != null else HighwayConfig.DEFAULT_SCROLL_SPEED
 
 	# Pick random primary lane (and optional second random lane in Wave 2+) so enemies mix across all 3 lanes!
@@ -592,7 +628,7 @@ func _pick_zombie_type() -> ZombieUnit.ZombieType:
 	var exploder_chance := minf(0.16, 0.09 + float(lvl - 4) * 0.004)
 	var shield_chance := 0.10 if lvl >= 3 else 0.0
 	var spitter_chance := 0.05 if lvl >= 5 else 0.0
-	var carrier_chance := 0.08 if lvl >= 7 else 0.0
+	var carrier_chance := 0.08 if (lvl >= 7 or (_level_cfg != null and _level_cfg.is_endless and current_wave >= 4)) else 0.0
 
 	var acc := tank_chance
 	if roll < acc:
@@ -843,7 +879,7 @@ func apply_specialist(specialist_id: int) -> void:
 
 
 func _trigger_aoe_explosion(center: Vector3, radius: float, splash_damage: float, depth: int = 0, bypass_shield: bool = false) -> void:
-	if zombie_pool == null or depth > 3:
+	if zombie_pool == null or depth > 3 or _z_buckets.is_empty():
 		return
 
 	FloatingPopup.spawn(self, center, "BOOM!", Color(1.0, 0.48, 0.16, 1.0), 92)
@@ -853,36 +889,43 @@ func _trigger_aoe_explosion(center: Vector3, radius: float, splash_damage: float
 	if _camera != null:
 		_camera.add_shake(0.42)
 
-	var zombies := zombie_pool.get_active_nodes()
 	var r_sq := radius * radius
-	for zi in range(zombies.size()):
-		var other := zombies[zi] as ZombieUnit
-		if other == null or not other.is_alive:
-			continue
-		var dx := other.position.x - center.x
-		var dz := other.position.z - center.z
-		if (dx * dx + dz * dz) <= r_sq:
-			var killed := other.apply_damage(splash_damage, bypass_shield)
-			if killed:
-				_handle_zombie_killed(other, depth + 1)
+	var b_min := clampi(int((center.z - radius - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+	var b_max := clampi(int((center.z + radius - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+	for b_idx in range(b_min, b_max + 1):
+		var bucket: Array = _z_buckets[b_idx]
+		for zi in range(bucket.size()):
+			var other := bucket[zi] as ZombieUnit
+			if other == null or not other.is_alive:
+				continue
+			var dx := other.position.x - center.x
+			var dz := other.position.z - center.z
+			if (dx * dx + dz * dz) <= r_sq:
+				var killed := other.apply_damage(splash_damage, bypass_shield)
+				if killed:
+					_handle_zombie_killed(other, depth + 1)
 
 
 func _trigger_chain_lightning(origin_zombie: ZombieUnit, center: Vector3, max_chains: int, chain_dmg: float, bypass_shield: bool = true) -> void:
-	if zombie_pool == null or max_chains <= 0 or chain_dmg <= 0.0:
+	if zombie_pool == null or max_chains <= 0 or chain_dmg <= 0.0 or _z_buckets.is_empty():
 		return
 
-	var zombies := zombie_pool.get_active_nodes()
 	var candidates: Array = []
-	var max_r_sq := 6.5 * 6.5
-	for zi in range(zombies.size()):
-		var other := zombies[zi] as ZombieUnit
-		if other == null or not other.is_alive or other == origin_zombie:
-			continue
-		var dx := other.position.x - center.x
-		var dz := other.position.z - center.z
-		var d_sq := dx * dx + dz * dz
-		if d_sq <= max_r_sq:
-			candidates.append({"z": other, "d": d_sq})
+	var max_r := 6.5
+	var max_r_sq := max_r * max_r
+	var b_min := clampi(int((center.z - max_r - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+	var b_max := clampi(int((center.z + max_r - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
+	for b_idx in range(b_min, b_max + 1):
+		var bucket: Array = _z_buckets[b_idx]
+		for zi in range(bucket.size()):
+			var other := bucket[zi] as ZombieUnit
+			if other == null or not other.is_alive or other == origin_zombie:
+				continue
+			var dx := other.position.x - center.x
+			var dz := other.position.z - center.z
+			var d_sq := dx * dx + dz * dz
+			if d_sq <= max_r_sq:
+				candidates.append({"z": other, "d": d_sq})
 
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
 	var hit_cnt := mini(max_chains, candidates.size())
@@ -977,6 +1020,19 @@ func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void
 			wave_changed.emit(current_wave)
 			_boss_rush_respawn_timer = 2.0
 			FloatingPopup.spawn(self, zombie.position, "FALA %d POKONANA!" % (boss_rush_wave - 1), Color(0.32, 1.0, 0.56, 1.0), 104)
+		elif _level_cfg != null and _level_cfg.is_endless:
+			if _squad != null and _squad.formation != null:
+				for s in _squad.formation.get_soldiers():
+					if is_instance_valid(s):
+						s.is_stationary = false
+			if _highway != null:
+				_highway.is_scrolling = true
+				_highway.scroll_speed = minf(11.5, 7.5 + float(current_wave - 1) * 0.12)
+			is_spawning_enabled = true
+			if _spawner != null:
+				_spawner.is_active = true
+			FloatingPopup.spawn(self, zombie.position, "BOSS POKONANY!", Color(0.32, 1.0, 0.56, 1.0), 108)
+			boss_defeated.emit()
 		else:
 			boss_killed = true
 			_add_run_gold(25, zombie.position)

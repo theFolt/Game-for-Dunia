@@ -2,6 +2,11 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.5-beta
+- Naprawiono aktualizację pasków zdrowia przy otrzymywaniu obrażeń dla wszystkich typów przeciwników (`apply_damage` w `zombie_unit.gd` nie ogranicza już odświeżania do Tanka).
+- Optymalizacja trybu Endless na wysokich falach (limit `68` żywych zombie naraz, Z-buckety w `_trigger_aoe_explosion` i `_trigger_chain_lightning`, limit przebicia z perków `+4`).
+- Zbalansowano trudność w Endless: wykładniczy wzrost HP od 9. fali, pojawianie się Nosicieli (`CARRIER`) od 4. fali, rosnąca prędkość autostrady, Mini-Boss co 5. falę oraz rzadsze/słabsze perki od 8. fali.
+
 ## v0.8.4-beta-hotfix
 - Znacznie ograniczono częstotliwość pojawiania się bram ze znakami drogowymi nad autostradą (`randf() < 0.08` oraz 8-segmentowy cooldown zapobiegający pojawianiu się bram pod rząd).
 

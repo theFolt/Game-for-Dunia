@@ -493,7 +493,10 @@ func _process(delta: float) -> void:
 			_perk_triggered = true
 			lane_spawner.spawn_perk_token_row(highway.scroll_speed)
 		elif (_current_level.is_endless or _current_level.is_boss_rush) and combat.current_wave >= _perk_next_endless_wave:
-			_perk_next_endless_wave += 2
+			if _current_level.is_endless and combat.current_wave >= 8:
+				_perk_next_endless_wave += 4
+			else:
+				_perk_next_endless_wave += 2
 			lane_spawner.spawn_perk_token_row(highway.scroll_speed)
 
 	# Campaign stage completion: stop spawning at target distance, then finish ONLY when ALL enemies & gold are cleared!
