@@ -8,6 +8,7 @@ extends Node3D
 @export var pooled_scene: PackedScene
 @export var initial_size: int = 100
 @export var allow_expand: bool = true
+@export var max_size: int = 320
 
 var _inactive: Array[Node3D] = []
 var _active: Array[Node3D] = []
@@ -33,7 +34,7 @@ func acquire() -> Node3D:
 	var node: Node3D = null
 	if not _inactive.is_empty():
 		node = _inactive.pop_back()
-	elif allow_expand and pooled_scene != null:
+	elif allow_expand and pooled_scene != null and (_active.size() + _inactive.size()) < max_size:
 		node = _create_instance()
 	else:
 		return null

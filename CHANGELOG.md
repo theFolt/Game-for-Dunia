@@ -2,6 +2,11 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.5-beta-hotfix
+- Naprawiono przegrzewanie telefonu, spadki klatek przy Granatniku i crashe w długim Endless: dodano cooldown wibracji w `AudioManager.vibrate()` (`140 ms`), limit wywołań `_trigger_aoe_explosion` (`6`/klatkę), throttling efektów eksplozji (`0.12 s`) oraz ograniczono nadmiarowe napisy `BOOM!`.
+- Naprawiono odmrażanie przeszkód, bramek i zombie po pokonaniu Mini-Bossa w trybie Endless (`LaneObjectSpawner.unfreeze_scrolling`).
+- Dodano twardy limit rozrostu pul (`ObjectPool.max_size = 320`) oraz obniżono `MAX_ALIVE_ZOMBIES` z `68` do `54` dla niższej temperatury CPU/GPU na Androidzie.
+
 ## v0.8.5-beta
 - Naprawiono aktualizację pasków zdrowia przy otrzymywaniu obrażeń dla wszystkich typów przeciwników (`apply_damage` w `zombie_unit.gd` nie ogranicza już odświeżania do Tanka).
 - Optymalizacja trybu Endless na wysokich falach (limit `68` żywych zombie naraz, Z-buckety w `_trigger_aoe_explosion` i `_trigger_chain_lightning`, limit przebicia z perków `+4`).

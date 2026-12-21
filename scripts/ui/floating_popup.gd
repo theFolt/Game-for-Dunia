@@ -26,6 +26,9 @@ static func spawn(parent: Node, world_pos: Vector3, popup_text: String, color: C
 			_active_popups.remove_at(i)
 		i -= 1
 
+	if popup_text == "BOOM!" and _active_popups.size() >= 6:
+		return
+
 	var p: FloatingPopup = null
 	if _active_popups.size() >= MAX_ACTIVE_POPUPS:
 		p = _active_popups.pop_front()

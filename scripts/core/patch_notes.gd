@@ -5,6 +5,14 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.5-beta-hotfix",
+		"notes": [
+			"Naprawiono przegrzewanie, spadki FPS przy Granatniku i crashe w Endless (dodano cooldown wibracji na Androidzie, limit eksplozji AoE na klatkę i throttling napisów BOOM!)",
+			"Naprawiono zamrożone obiekty i zombie na drodze po pokonaniu Mini-Bossa w Endless (odmrażanie spawnera)",
+			"Ograniczono maksymalny rozmiar pul obiektów (ObjectPool max_size) oraz obniżono limit żywych zombie w fali do 54 dla lepszej wydajności mobilnej",
+		],
+	},
+	{
 		"version": "v0.8.5-beta",
 		"notes": [
 			"Naprawiono aktualizację pasków zdrowia przy obrażeniach dla wszystkich typów przeciwników (nie tylko Tanka)",

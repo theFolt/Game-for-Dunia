@@ -97,8 +97,15 @@ func play_click() -> void:
 	play("ui_click", -8.0, 0.05, 25)
 
 
-func vibrate(duration_ms: int = 35) -> void:
+var _last_vibrate_ms: int = 0
+
+
+func vibrate(duration_ms: int = 35, min_interval_ms: int = 140) -> void:
 	if not haptics_enabled:
 		return
+	var now := Time.get_ticks_msec()
+	if (now - _last_vibrate_ms) < min_interval_ms:
+		return
+	_last_vibrate_ms = now
 	if OS.has_feature("mobile") or OS.has_feature("android"):
 		Input.vibrate_handheld(duration_ms)

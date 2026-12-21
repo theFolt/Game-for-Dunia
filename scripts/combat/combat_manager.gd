@@ -26,7 +26,7 @@ signal game_over(total_kills: int, wave_reached: int, run_gold: int)
 @export var wave_duration: float = 16.0
 @export var min_spawn_interval: float = 0.48
 @export var soldier_collision_radius: float = 0.36
-const MAX_ALIVE_ZOMBIES: int = 68
+const MAX_ALIVE_ZOMBIES: int = 54
 
 @onready var bullet_pool: ObjectPool = $BulletPool
 @onready var zombie_pool: ObjectPool = $ZombiePool
@@ -91,6 +91,8 @@ var _hazard_mat: StandardMaterial3D
 var _fire_timer: float = 0.0
 var _spawn_timer: float = 0.6
 var _wave_timer: float = 0.0
+var _aoe_fx_cooldown: float = 0.0
+var _aoe_calls_this_frame: int = 0
 
 const Z_BUCKET_MIN: float = -96.0
 const Z_BUCKET_SIZE: float = 12.0
@@ -524,6 +526,9 @@ func _process(delta: float) -> void:
 		_slow_timer = maxf(0.0, _slow_timer - delta)
 	if _boost_timer > 0.0:
 		_boost_timer = maxf(0.0, _boost_timer - delta)
+	_aoe_calls_this_frame = 0
+	if _aoe_fx_cooldown > 0.0:
+		_aoe_fx_cooldown = maxf(0.0, _aoe_fx_cooldown - delta)
 	if _spitter_hazard_cooldown > 0.0:
 		_spitter_hazard_cooldown = maxf(0.0, _spitter_hazard_cooldown - delta)
 	if _boss_rush_respawn_timer > 0.0:
@@ -881,13 +886,18 @@ func apply_specialist(specialist_id: int) -> void:
 func _trigger_aoe_explosion(center: Vector3, radius: float, splash_damage: float, depth: int = 0, bypass_shield: bool = false) -> void:
 	if zombie_pool == null or depth > 3 or _z_buckets.is_empty():
 		return
+	if _aoe_calls_this_frame >= 6:
+		return
+	_aoe_calls_this_frame += 1
 
-	FloatingPopup.spawn(self, center, "BOOM!", Color(1.0, 0.48, 0.16, 1.0), 92)
-	if _audio != null:
-		_audio.play("explosion", -4.0, 0.08, 55)
-		_audio.vibrate(45)
-	if _camera != null:
-		_camera.add_shake(0.42)
+	if _aoe_fx_cooldown <= 0.0:
+		_aoe_fx_cooldown = 0.12
+		FloatingPopup.spawn(self, center, "BOOM!", Color(1.0, 0.48, 0.16, 1.0), 92)
+		if _audio != null:
+			_audio.play("explosion", -4.0, 0.08, 70)
+			_audio.vibrate(45, 140)
+		if _camera != null:
+			_camera.add_shake(0.38)
 
 	var r_sq := radius * radius
 	var b_min := clampi(int((center.z - radius - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
@@ -1021,16 +1031,22 @@ func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void
 			_boss_rush_respawn_timer = 2.0
 			FloatingPopup.spawn(self, zombie.position, "FALA %d POKONANA!" % (boss_rush_wave - 1), Color(0.32, 1.0, 0.56, 1.0), 104)
 		elif _level_cfg != null and _level_cfg.is_endless:
+			var road_spd := minf(11.5, 7.5 + float(current_wave - 1) * 0.12)
 			if _squad != null and _squad.formation != null:
 				for s in _squad.formation.get_soldiers():
 					if is_instance_valid(s):
 						s.is_stationary = false
 			if _highway != null:
 				_highway.is_scrolling = true
-				_highway.scroll_speed = minf(11.5, 7.5 + float(current_wave - 1) * 0.12)
+				_highway.scroll_speed = road_spd
+			if zombie_pool != null:
+				for node in zombie_pool.get_active_nodes():
+					var z := node as ZombieUnit
+					if z != null and z.is_alive:
+						z.scroll_speed_ref = road_spd
 			is_spawning_enabled = true
 			if _spawner != null:
-				_spawner.is_active = true
+				_spawner.unfreeze_scrolling(road_spd)
 			FloatingPopup.spawn(self, zombie.position, "BOSS POKONANY!", Color(0.32, 1.0, 0.56, 1.0), 108)
 			boss_defeated.emit()
 		else:

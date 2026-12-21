@@ -101,6 +101,14 @@ func freeze_scrolling() -> void:
 				obj.scroll_speed_ref = 0.0
 
 
+func unfreeze_scrolling(road_speed: float) -> void:
+	is_active = true
+	for arr in [gates, golds, barricades, giants, powerups, barrels, perk_tokens, airdrops, specialists, boost_zones, biome_puddles, weapon_pickups]:
+		for obj in arr:
+			if is_instance_valid(obj):
+				obj.scroll_speed_ref = road_speed
+
+
 func clear_all() -> void:
 	for child in get_children():
 		child.queue_free()
