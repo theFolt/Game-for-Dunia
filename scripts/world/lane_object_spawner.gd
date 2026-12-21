@@ -397,6 +397,12 @@ func _get_puddle_kind_for_level(level_id: int) -> PowerUpCrate.PuddleKind:
 			return PowerUpCrate.PuddleKind.ICE
 		BiomeConfig.BiomeId.VOLCANIC, BiomeConfig.BiomeId.DESERT:
 			return PowerUpCrate.PuddleKind.LAVA
+		BiomeConfig.BiomeId.CYBERPUNK:
+			return PowerUpCrate.PuddleKind.ICE if (level_id % 2 == 0) else PowerUpCrate.PuddleKind.TOXIC
+		BiomeConfig.BiomeId.JUNGLE:
+			return PowerUpCrate.PuddleKind.TOXIC
+		BiomeConfig.BiomeId.CRYSTAL_VOID:
+			return PowerUpCrate.PuddleKind.ICE if (level_id % 2 == 0) else PowerUpCrate.PuddleKind.LAVA
 	return PowerUpCrate.PuddleKind.TOXIC
 
 

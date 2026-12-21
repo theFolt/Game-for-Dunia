@@ -27,6 +27,8 @@ static var _mat_hazard_band: StandardMaterial3D
 static var _mat_barrel_yellow: StandardMaterial3D
 static var _mat_barrel_dark: StandardMaterial3D
 static var _mat_dead_wood: StandardMaterial3D
+static var _mat_catwalk_grate: StandardMaterial3D
+static var _mat_smoke_toxic: StandardMaterial3D
 
 # Cached Volcanic Hellscape materials (biome_id == 4)
 static var _mat_lava_bright: StandardMaterial3D
@@ -35,6 +37,7 @@ static var _mat_obsidian: StandardMaterial3D
 static var _mat_basalt: StandardMaterial3D
 static var _mat_charred_ruin: StandardMaterial3D
 static var _mat_ember_crust: StandardMaterial3D
+static var _mat_smoke_ash: StandardMaterial3D
 
 
 static func _ensure_cache() -> void:
@@ -88,6 +91,11 @@ static func _ensure_cache() -> void:
 	_mat_barrel_yellow = _make_mat(Color(0.84, 0.68, 0.10), 0.55, 0.25)
 	_mat_barrel_dark = _make_mat(Color(0.14, 0.16, 0.14), 0.65, 0.40)
 	_mat_dead_wood = _make_mat(Color(0.13, 0.11, 0.10), 0.95, 0.0)
+	_mat_catwalk_grate = _make_mat(Color(0.22, 0.24, 0.21), 0.68, 0.55)
+	_mat_smoke_toxic = _make_emissive_mat(
+		Color(0.42, 0.96, 0.30, 0.56), 0.35, 0.0, Color(0.28, 1.0, 0.18), 0.75
+	)
+	_mat_smoke_toxic.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 	# Volcanic Hellscape materials
 	_mat_lava_bright = _make_emissive_mat(
@@ -102,6 +110,8 @@ static func _ensure_cache() -> void:
 	_mat_ember_crust = _make_emissive_mat(
 		Color(0.14, 0.09, 0.08), 0.65, 0.18, Color(0.95, 0.25, 0.03), 0.65
 	)
+	_mat_smoke_ash = _make_mat(Color(0.20, 0.17, 0.18, 0.62), 0.95, 0.0)
+	_mat_smoke_ash.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 
 	_cache_ready = true
 
@@ -348,6 +358,115 @@ static func _build_toxic_wasteland(parent: Node3D, seg_len: float, half_z: float
 				Vector3(br_tilt, br_yaw, side * 28.0)
 			)
 
+		# 5. Glowing green hazmat drum cluster near the flank/pool rim
+		_spawn_hazmat_drum_cluster(parent, side, half_z, safe_x, tag)
+
+		# 6. Broken industrial catwalks & sheared dangling pipes
+		if randf() < 0.75:
+			_spawn_broken_catwalk(parent, side, half_z, safe_x, tag)
+
+		# 7. Bubbling acid vents near the shoulder/flank
+		_spawn_acid_vent(parent, side, half_z, safe_x, tag)
+
+
+static func _spawn_hazmat_drum_cluster(parent: Node3D, side: float, half_z: float, safe_x: float, tag: String) -> void:
+	var drum_x := side * (safe_x + randf_range(1.8, 3.6))
+	var drum_z := randf_range(-half_z * 0.65, half_z * 0.65)
+	var drum_r := 0.42
+	var drum_h := 1.15
+	# Standing glowing green hazmat drum
+	_spawn_mesh(
+		parent, "HazmatDrum_%s_0" % tag, _mesh_cyl, _mat_barrel_dark,
+		Vector3(drum_x, GROUND_Y + drum_h * 0.5, drum_z),
+		Vector3(drum_r * 2.0, drum_h, drum_r * 2.0)
+	)
+	_spawn_mesh(
+		parent, "HazmatDrumGlow_%s_0" % tag, _mesh_cyl, _mat_acid_glow,
+		Vector3(drum_x, GROUND_Y + drum_h * 0.55, drum_z),
+		Vector3(drum_r * 2.1, 0.24, drum_r * 2.1)
+	)
+	# Tipped leaking drum + glowing ooze puddle
+	_spawn_mesh(
+		parent, "HazmatDrumTipped_%s" % tag, _mesh_cyl, _mat_barrel_yellow,
+		Vector3(drum_x + side * 0.85, GROUND_Y + drum_r, drum_z + 0.65),
+		Vector3(drum_r * 1.9, drum_h, drum_r * 1.9),
+		Vector3(78.0, randf_range(0.0, 60.0), side * 12.0)
+	)
+	_spawn_mesh(
+		parent, "HazmatOoze_%s" % tag, _mesh_cyl, _mat_acid_glow,
+		Vector3(drum_x + side * 1.1, GROUND_Y + 0.06, drum_z + 1.1),
+		Vector3(2.2, 0.08, 1.8)
+	)
+
+
+static func _spawn_broken_catwalk(parent: Node3D, side: float, half_z: float, safe_x: float, tag: String) -> void:
+	var cw_x := side * (safe_x + randf_range(2.6, 4.4))
+	var cw_z := randf_range(-half_z * 0.45, half_z * 0.45)
+	var cw_y := randf_range(-1.4, 0.2)
+	var cw_len := randf_range(5.2, 7.6)
+	var tilt_x := randf_range(-12.0, 12.0)
+	var tilt_z := side * randf_range(4.0, 14.0)
+
+	# Tilted grating deck
+	_spawn_mesh(
+		parent, "CatwalkDeck_%s" % tag, _mesh_box, _mat_catwalk_grate,
+		Vector3(cw_x, cw_y, cw_z),
+		Vector3(2.2, 0.18, cw_len),
+		Vector3(tilt_x, 0.0, tilt_z)
+	)
+	# Support legs down to ground
+	for leg_i in range(2):
+		var lz := cw_z + (-1.0 if leg_i == 0 else 1.0) * (cw_len * 0.36)
+		var leg_h := cw_y - GROUND_Y
+		_spawn_mesh(
+			parent, "CatwalkLeg_%s_%d" % [tag, leg_i], _mesh_box, _mat_metal_rust,
+			Vector3(cw_x, GROUND_Y + leg_h * 0.5, lz),
+			Vector3(0.28, leg_h, 0.28)
+		)
+	# Broken guardrail posts along inner edge
+	for post_i in range(3):
+		var pz := cw_z + (float(post_i) - 1.0) * (cw_len * 0.34)
+		_spawn_mesh(
+			parent, "CatwalkPost_%s_%d" % [tag, post_i], _mesh_box, _mat_metal_dark,
+			Vector3(cw_x - side * 0.95, cw_y + 0.55, pz),
+			Vector3(0.10, 1.05, 0.10),
+			Vector3(tilt_x, 0.0, tilt_z + side * randf_range(-8.0, 8.0))
+		)
+	# Sheared dangling industrial pipe underneath
+	_spawn_mesh(
+		parent, "CatwalkPipe_%s" % tag, _mesh_cyl, _mat_pipe_olive,
+		Vector3(cw_x + side * 0.55, cw_y - 0.65, cw_z + 0.4),
+		Vector3(0.42, cw_len * 0.68, 0.42),
+		Vector3(90.0 + tilt_x * 1.4, 0.0, tilt_z)
+	)
+
+
+static func _spawn_acid_vent(parent: Node3D, side: float, half_z: float, safe_x: float, tag: String) -> void:
+	var vent_x := side * (safe_x + randf_range(1.4, 3.0))
+	var vent_z := randf_range(-half_z * 0.72, half_z * 0.72)
+	var vent_h := -GROUND_Y + randf_range(-0.4, 0.4)
+	_spawn_mesh(
+		parent, "AcidVentCone_%s" % tag, _mesh_cone, _mat_sludge_rim,
+		Vector3(vent_x, GROUND_Y + vent_h * 0.5, vent_z),
+		Vector3(2.4, vent_h, 2.4)
+	)
+	var top_y := GROUND_Y + vent_h
+	_spawn_mesh(
+		parent, "AcidVentPool_%s" % tag, _mesh_cyl, _mat_acid_glow,
+		Vector3(vent_x, top_y + 0.04, vent_z),
+		Vector3(0.95, 0.16, 0.95)
+	)
+	# Rising glowing acid bubbles & toxic vapor puffs
+	for b in range(3):
+		var by := top_y + 0.45 + float(b) * 0.72
+		var br := 0.46 - float(b) * 0.07
+		var bmat := _mat_acid_glow if b == 0 else _mat_smoke_toxic
+		_spawn_mesh(
+			parent, "AcidVentBubble_%s_%d" % [tag, b], _mesh_sphere_low, bmat,
+			Vector3(vent_x + randf_range(-0.32, 0.32), by, vent_z + randf_range(-0.32, 0.32)),
+			Vector3(br, br * 0.9, br)
+		)
+
 
 static func _build_volcanic_hellscape(parent: Node3D, seg_len: float, half_z: float, safe_x: float) -> void:
 	for side: float in [-1.0, 1.0]:
@@ -428,7 +547,7 @@ static func _build_volcanic_hellscape(parent: Node3D, seg_len: float, half_z: fl
 			Vector3(vent_x, -0.15, vent_z),
 			Vector3(0.95, 0.35, 0.95)
 		)
-		# Floating glowing ember chunks above the vent
+		# Floating glowing ember chunks & rising volcanic ash smoke puffs above the basalt vent
 		for e in range(2):
 			_spawn_mesh(
 				parent,
@@ -438,6 +557,16 @@ static func _build_volcanic_hellscape(parent: Node3D, seg_len: float, half_z: fl
 				Vector3(vent_x + randf_range(-0.4, 0.4), 0.75 + float(e) * 0.85, vent_z + randf_range(-0.4, 0.4)),
 				Vector3(0.28, 0.28, 0.28),
 				Vector3(randf_range(0.0, 45.0), randf_range(0.0, 45.0), randf_range(0.0, 45.0))
+			)
+		for sm in range(3):
+			var sm_r := 0.85 + float(sm) * 0.42
+			_spawn_mesh(
+				parent,
+				"VentSmoke_%s_%d" % [tag, sm],
+				_mesh_sphere_low,
+				_mat_smoke_ash,
+				Vector3(vent_x + randf_range(-0.35, 0.35), 1.1 + float(sm) * 1.15, vent_z + randf_range(-0.35, 0.35)),
+				Vector3(sm_r, sm_r * 0.78, sm_r)
 			)
 
 		# 4. Charred ruins near the shoulders (broken pillars & scorched slabs)
@@ -464,6 +593,62 @@ static func _build_volcanic_hellscape(parent: Node3D, seg_len: float, half_z: fl
 			Vector3(0.65, -GROUND_Y + 1.1, 2.2),
 			Vector3(0.0, randf_range(-20.0, 20.0), side * -8.0)
 		)
+
+		# 5. Glowing magma fissures/cracks on the flanks
+		_spawn_magma_fissures(parent, side, half_z, safe_x, tag)
+
+		# 6. Obsidian rock arches/pillars
+		if randf() < 0.60:
+			_spawn_obsidian_arch(parent, side, half_z, safe_x, tag)
+
+
+static func _spawn_magma_fissures(parent: Node3D, side: float, half_z: float, safe_x: float, tag: String) -> void:
+	for f in range(3):
+		var fx := side * (safe_x + randf_range(1.6, 5.5))
+		var fz := -half_z * 0.65 + float(f) * (half_z * 0.65) + randf_range(-1.0, 1.0)
+		var f_len := randf_range(3.2, 5.5)
+		var f_yaw := randf_range(-42.0, 42.0)
+		_spawn_mesh(
+			parent, "MagmaFissureRim_%s_%d" % [tag, f], _mesh_box, _mat_basalt,
+			Vector3(fx, GROUND_Y + 0.14, fz),
+			Vector3(1.15, 0.28, f_len + 0.6),
+			Vector3(0.0, f_yaw, 0.0)
+		)
+		_spawn_mesh(
+			parent, "MagmaFissureCore_%s_%d" % [tag, f], _mesh_box, _mat_lava_bright,
+			Vector3(fx, GROUND_Y + 0.22, fz),
+			Vector3(0.42, 0.22, f_len),
+			Vector3(0.0, f_yaw, 0.0)
+		)
+
+
+static func _spawn_obsidian_arch(parent: Node3D, side: float, half_z: float, safe_x: float, tag: String) -> void:
+	var arch_x := side * (safe_x + randf_range(5.0, 10.5))
+	var arch_z := randf_range(-half_z * 0.45, half_z * 0.45)
+	var arch_h := randf_range(17.5, 22.5)
+	var span_z := randf_range(4.8, 6.8)
+
+	for end_dir: float in [-1.0, 1.0]:
+		var pz := arch_z + end_dir * (span_z * 0.5)
+		_spawn_mesh(
+			parent, "ObsidianArchPillar_%s_%s" % [tag, "F" if end_dir > 0.0 else "B"],
+			_mesh_hex_spire, _mat_obsidian,
+			Vector3(arch_x, GROUND_Y + arch_h * 0.5, pz),
+			Vector3(3.2, arch_h, 3.2),
+			Vector3(end_dir * -6.0, randf_range(0.0, 45.0), side * 5.0)
+		)
+	_spawn_mesh(
+		parent, "ObsidianArchSpan_%s" % tag, _mesh_box, _mat_obsidian,
+		Vector3(arch_x, GROUND_Y + arch_h * 0.94, arch_z),
+		Vector3(2.8, 2.2, span_z + 2.6),
+		Vector3(0.0, 0.0, side * 6.0)
+	)
+	_spawn_mesh(
+		parent, "ObsidianArchEmber_%s" % tag, _mesh_box, _mat_ember_crust,
+		Vector3(arch_x, GROUND_Y + arch_h * 0.94 + 1.15, arch_z),
+		Vector3(2.2, 0.9, span_z + 1.6),
+		Vector3(0.0, 0.0, side * 6.0)
+	)
 
 
 static func _spawn_mesh(

@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.4-beta",
+		"notes": [
+			"Dodano 3 nowe biomy zmieniające się co 20 poziomów: Neonowa Metropolia (101-120), Zarośnięta Dżungla (121-140) i Kryształowa Pustka (141-160)",
+			"Nowa sceneria 3D i cząsteczki pogody dla nowych biomów: cyber-wieże, hologramy i iskry neonów; tropikalne palmy, ruiny świątyni i świetliki; fioletowo-cyjanowe kryształy, monolity i gwiezdny pył",
+			"Wzbogacono grafikę 3D autostrady oraz wszystkich istniejących biomów (odblaski i pęknięcia na jezdni, klimatyzatory/anteny/wieże ciśnień na wieżowcach, słupy telegraficzne, skupiska kryształów lodu, beczki hazmat, szczeliny magmy i gejzery)",
+			"Dopasowano kałuże biomowe oraz efekty pogodowe dla wszystkich 8 biomów z zachowaniem płynności mobilnej",
+		],
+	},
+	{
 		"version": "v0.8.3-beta",
 		"notes": [
 			"Czerwony pasek zdrowia wyświetla się teraz nad każdym przeciwnikiem i płynnie maleje wraz z obrażeniami (naprawiono skalowanie billboardu)",

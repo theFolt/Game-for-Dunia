@@ -2,6 +2,12 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.4-beta
+- Dodano 3 nowe biomy zmieniające się co 20 poziomów (cykl 8 biomów): **Neonowa Metropolia** (`101–120`), **Zarośnięta Dżungla** (`121–140`) oraz **Kryształowa Pustka** (`141–160`).
+- Nowa sceneria 3D, drogi, krawężniki, światła oraz cząsteczki pogody dla nowych biomów: cyber-wieże, hologramowe billboardy, neony i iskry; palmy, zarośnięte ruiny świątyń i świetliki; kryształowe formacje, kratery, obeliski i gwiezdny pył.
+- Wzbogacono oprawę graficzną 3D autostrady i istniejących biomów: odblaski na pasach, pęknięcia nawierzchni, bramy z oznakowaniem oraz detale dachów w Zrujnowanym Mieście; słupy i łuki skalne na Pustyni; kryształy lodu i zaspy w Arktyce; beczki hazmat i rurociągi w Toksycznych Bagnach; szczeliny magmy i gejzery w Wulkanicznej Otchłani.
+- Zaktualizowano kałuże biomowe (`LaneObjectSpawner`) i zoptymalizowano wszystkie nowe obiekty pod kątem urządzeń mobilnych (statycznie cache'owane siatki/materiały, bez cieni na drobnych rekwizytach).
+
 ## v0.8.3-beta
 - Czerwony pasek zdrowia wyświetla się teraz nad każdym przeciwnikiem (wielkość i wysokość dopasowane do typu zombie) oraz poprawnie maleje wraz ze spadkiem HP (`billboard_keep_scale = true`, wyrównanie do lewej).
 - Optymalizacja HUD (`_update_hud` ograniczone do 10 Hz w `_process`) oraz usunięcie alokacji tablicy `spread_dirs` przy każdej salwie.
