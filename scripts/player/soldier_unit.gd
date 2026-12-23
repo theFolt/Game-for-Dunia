@@ -36,7 +36,9 @@ var _muzzle_flash: MeshInstance3D
 var _left_leg_pivot: Node3D
 var _right_leg_pivot: Node3D
 var _flash_meshes: Array[MeshInstance3D] = []
-var _skin_gear_nodes: Dictionary = {}
+var _base_flash_count: int = 0
+var _active_gear_nodes: Array[MeshInstance3D] = []
+var _built_skin_id: int = -1
 
 static var _hit_flash_material: StandardMaterial3D
 static var _skin_materials: Dictionary = {}
@@ -59,7 +61,7 @@ func _ready() -> void:
 	_right_leg_pivot = get_node_or_null("Visual/RightLegPivot") as Node3D
 
 	_collect_flash_meshes()
-	_ensure_skin_gear()
+	_base_flash_count = _flash_meshes.size()
 	if _shield_bubble != null:
 		_shield_bubble.visible = _shield_active
 	if _muzzle_flash != null:
@@ -368,7 +370,6 @@ static func _ensure_skin_materials() -> void:
 
 
 func _add_gear_mesh(
-	skin_id: int,
 	parent: Node3D,
 	node_name: String,
 	mesh: Mesh,
@@ -384,89 +385,94 @@ func _add_gear_mesh(
 		inst.rotation_degrees = rot_deg
 	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	inst.set_surface_override_material(0, mat)
-	inst.visible = false
 	parent.add_child(inst)
-	var list: Array = _skin_gear_nodes[skin_id]
-	list.append(inst)
+	_active_gear_nodes.append(inst)
 	_flash_meshes.append(inst)
 	return inst
 
 
-func _ensure_skin_gear() -> void:
-	if not _skin_gear_nodes.is_empty():
+func _ensure_skin_gear(target_skin_id: int) -> void:
+	if _built_skin_id == target_skin_id:
 		return
 	_ensure_skin_materials()
-	for id in 4:
-		_skin_gear_nodes[id] = []
+
+	for old_gear in _active_gear_nodes:
+		if is_instance_valid(old_gear):
+			old_gear.queue_free()
+	_active_gear_nodes.clear()
+	_flash_meshes.resize(_base_flash_count)
+	_built_skin_id = target_skin_id
 
 	var head_pivot := get_node_or_null("Visual/TorsoPivot/HeadPivot") as Node3D
 	var torso_pivot := _torso_pivot
 	var left_arm := _left_arm_pivot
 	var right_arm := _right_arm_pivot
 
-	# 0 = Standard: olive/navy tactical helmet, visor, chest rig & backpack
-	var m0: Dictionary = _skin_materials[0]
-	if head_pivot != null:
-		_add_gear_mesh(0, head_pivot, "StdHelmetDome", _get_sphere_mesh(&"std_helmet_dome", 0.182, 0.22), m0["helmet"], Vector3(0.0, 0.205, 0.01))
-		_add_gear_mesh(0, head_pivot, "StdHelmetBrim", _get_box_mesh(&"std_helmet_brim", Vector3(0.30, 0.032, 0.12)), m0["helmet"], Vector3(0.0, 0.19, -0.115))
-		_add_gear_mesh(0, head_pivot, "StdHelmetRim", _get_box_mesh(&"std_helmet_rim", Vector3(0.37, 0.038, 0.18)), m0["navy"], Vector3(0.0, 0.175, 0.02))
-		_add_gear_mesh(0, head_pivot, "StdVisor", _get_box_mesh(&"std_visor", Vector3(0.25, 0.055, 0.055)), m0["visor"], Vector3(0.0, 0.155, -0.165))
-	if torso_pivot != null:
-		_add_gear_mesh(0, torso_pivot, "StdChestRig", _get_box_mesh(&"std_chest_rig", Vector3(0.42, 0.25, 0.27)), m0["navy"], Vector3(0.0, 0.24, 0.0))
-		_add_gear_mesh(0, torso_pivot, "StdPouches", _get_box_mesh(&"std_pouches", Vector3(0.34, 0.095, 0.055)), m0["helmet"], Vector3(0.0, 0.16, -0.145))
-		_add_gear_mesh(0, torso_pivot, "StdBelt", _get_box_mesh(&"std_belt", Vector3(0.43, 0.055, 0.275)), m0["navy"], Vector3(0.0, 0.07, 0.0))
-		_add_gear_mesh(0, torso_pivot, "StdBackpack", _get_box_mesh(&"std_backpack", Vector3(0.28, 0.30, 0.14)), m0["pack"], Vector3(0.0, 0.23, 0.185))
-		_add_gear_mesh(0, torso_pivot, "StdBedroll", _get_cylinder_mesh(&"std_bedroll", 0.052, 0.052, 0.28), m0["navy"], Vector3(0.0, 0.39, 0.18), Vector3(0.0, 0.0, 90.0))
-
-	# 1 = Pustynny Komandos: tan/sand camo, desert shemagh/scarf collar, tinted amber tactical goggles, tan shoulder pads
-	var m1: Dictionary = _skin_materials[1]
-	if head_pivot != null:
-		_add_gear_mesh(1, head_pivot, "DesertHelmet", _get_sphere_mesh(&"des_helmet", 0.178, 0.20), m1["tan_pad"], Vector3(0.0, 0.205, 0.01))
-		_add_gear_mesh(1, head_pivot, "DesertGogglesFrame", _get_box_mesh(&"des_gog_frame", Vector3(0.28, 0.072, 0.06)), m1["frame"], Vector3(0.0, 0.165, -0.16))
-		_add_gear_mesh(1, head_pivot, "DesertGogglesLens", _get_box_mesh(&"des_gog_lens", Vector3(0.24, 0.05, 0.04)), m1["amber_lens"], Vector3(0.0, 0.165, -0.175))
-		_add_gear_mesh(1, head_pivot, "DesertGogglesStrap", _get_box_mesh(&"des_gog_strap", Vector3(0.35, 0.035, 0.26)), m1["frame"], Vector3(0.0, 0.17, 0.0))
-	if torso_pivot != null:
-		_add_gear_mesh(1, torso_pivot, "DesertShemaghCollar", _get_cylinder_mesh(&"des_shemagh", 0.175, 0.215, 0.13), m1["shemagh"], Vector3(0.0, 0.41, -0.01))
-		_add_gear_mesh(1, torso_pivot, "DesertShemaghTail", _get_box_mesh(&"des_shemagh_tail", Vector3(0.16, 0.14, 0.055)), m1["shemagh"], Vector3(0.04, 0.33, -0.135), Vector3(12.0, 0.0, -8.0))
-		_add_gear_mesh(1, torso_pivot, "DesertChestRig", _get_box_mesh(&"des_chest_rig", Vector3(0.415, 0.21, 0.265)), m1["tan_pad"], Vector3(0.0, 0.21, 0.0))
-		_add_gear_mesh(1, torso_pivot, "DesertPack", _get_box_mesh(&"des_pack", Vector3(0.24, 0.23, 0.11)), m1["shemagh"], Vector3(0.0, 0.22, 0.17))
-	if left_arm != null:
-		_add_gear_mesh(1, left_arm, "DesertShoulderL", _get_box_mesh(&"des_shoulder", Vector3(0.15, 0.12, 0.17)), m1["tan_pad"], Vector3(-0.02, -0.02, -0.02))
-	if right_arm != null:
-		_add_gear_mesh(1, right_arm, "DesertShoulderR", _get_box_mesh(&"des_shoulder", Vector3(0.15, 0.12, 0.17)), m1["tan_pad"], Vector3(0.02, -0.02, -0.02))
-
-	# 2 = Arktyczny Saper: snow-white & slate-blue armor, arctic fur-trimmed hood/collar, heavy frost backpack, glowing ice-blue visor
-	var m2: Dictionary = _skin_materials[2]
-	if head_pivot != null:
-		_add_gear_mesh(2, head_pivot, "ArcticHood", _get_sphere_mesh(&"arc_hood", 0.194, 0.27), m2["slate_armor"], Vector3(0.0, 0.165, 0.025))
-		_add_gear_mesh(2, head_pivot, "ArcticFurTrim", _get_cylinder_mesh(&"arc_fur_trim", 0.182, 0.192, 0.075), m2["fur"], Vector3(0.0, 0.21, -0.055), Vector3(18.0, 0.0, 0.0))
-		_add_gear_mesh(2, head_pivot, "ArcticIceVisor", _get_box_mesh(&"arc_visor", Vector3(0.24, 0.054, 0.052)), m2["ice_visor"], Vector3(0.0, 0.155, -0.17))
-	if torso_pivot != null:
-		_add_gear_mesh(2, torso_pivot, "ArcticFurCollar", _get_cylinder_mesh(&"arc_fur_collar", 0.205, 0.24, 0.115), m2["fur"], Vector3(0.0, 0.405, 0.0))
-		_add_gear_mesh(2, torso_pivot, "ArcticChestArmor", _get_box_mesh(&"arc_chest_armor", Vector3(0.43, 0.27, 0.28)), m2["slate_armor"], Vector3(0.0, 0.23, 0.0))
-		_add_gear_mesh(2, torso_pivot, "ArcticFrostPack", _get_box_mesh(&"arc_pack", Vector3(0.34, 0.35, 0.17)), m2["torso"], Vector3(0.0, 0.24, 0.20))
-		_add_gear_mesh(2, torso_pivot, "ArcticCryoTankL", _get_cylinder_mesh(&"arc_tank", 0.048, 0.048, 0.29), m2["slate_armor"], Vector3(-0.105, 0.25, 0.275))
-		_add_gear_mesh(2, torso_pivot, "ArcticCryoTankR", _get_cylinder_mesh(&"arc_tank", 0.048, 0.048, 0.29), m2["slate_armor"], Vector3(0.105, 0.25, 0.275))
-		_add_gear_mesh(2, torso_pivot, "ArcticPackCore", _get_box_mesh(&"arc_pack_core", Vector3(0.07, 0.18, 0.03)), m2["ice_visor"], Vector3(0.0, 0.25, 0.29))
-
-	# 3 = Cyber-Oddział: dark carbon-titanium armor, glowing cyan neon visor strip, glowing shoulder energy fins, cyber power-core backpack
-	var m3: Dictionary = _skin_materials[3]
-	if head_pivot != null:
-		_add_gear_mesh(3, head_pivot, "CyberHelmet", _get_sphere_mesh(&"cyb_helmet", 0.185, 0.24), m3["carbon"], Vector3(0.0, 0.185, 0.01))
-		_add_gear_mesh(3, head_pivot, "CyberFaceplate", _get_box_mesh(&"cyb_faceplate", Vector3(0.25, 0.11, 0.075)), m3["carbon"], Vector3(0.0, 0.115, -0.145))
-		_add_gear_mesh(3, head_pivot, "CyberNeonVisor", _get_box_mesh(&"cyb_visor", Vector3(0.27, 0.036, 0.048)), m3["cyan_neon"], Vector3(0.0, 0.155, -0.178))
-		_add_gear_mesh(3, head_pivot, "CyberAntenna", _get_box_mesh(&"cyb_antenna", Vector3(0.024, 0.14, 0.024)), m3["cyan_neon"], Vector3(0.165, 0.25, 0.04))
-	if torso_pivot != null:
-		_add_gear_mesh(3, torso_pivot, "CyberChestArmor", _get_box_mesh(&"cyb_chest", Vector3(0.43, 0.29, 0.28)), m3["carbon"], Vector3(0.0, 0.24, 0.0))
-		_add_gear_mesh(3, torso_pivot, "CyberChestCore", _get_box_mesh(&"cyb_chest_core", Vector3(0.09, 0.09, 0.03)), m3["cyan_neon"], Vector3(0.0, 0.26, -0.145))
-		_add_gear_mesh(3, torso_pivot, "CyberBackpack", _get_box_mesh(&"cyb_pack", Vector3(0.30, 0.32, 0.15)), m3["carbon"], Vector3(0.0, 0.24, 0.19))
-		_add_gear_mesh(3, torso_pivot, "CyberPowerCore", _get_cylinder_mesh(&"cyb_core", 0.075, 0.075, 0.06, 12), m3["cyan_neon"], Vector3(0.0, 0.24, 0.265), Vector3(90.0, 0.0, 0.0))
-	if left_arm != null:
-		_add_gear_mesh(3, left_arm, "CyberShoulderL", _get_box_mesh(&"cyb_shoulder", Vector3(0.15, 0.11, 0.17)), m3["carbon"], Vector3(-0.02, -0.01, -0.01))
-		_add_gear_mesh(3, left_arm, "CyberEnergyFinL", _get_box_mesh(&"cyb_fin", Vector3(0.028, 0.15, 0.11)), m3["cyan_neon"], Vector3(-0.085, 0.07, 0.01), Vector3(0.0, 0.0, 22.0))
-	if right_arm != null:
-		_add_gear_mesh(3, right_arm, "CyberShoulderR", _get_box_mesh(&"cyb_shoulder", Vector3(0.15, 0.11, 0.17)), m3["carbon"], Vector3(0.02, -0.01, -0.01))
-		_add_gear_mesh(3, right_arm, "CyberEnergyFinR", _get_box_mesh(&"cyb_fin", Vector3(0.028, 0.15, 0.11)), m3["cyan_neon"], Vector3(0.085, 0.07, 0.01), Vector3(0.0, 0.0, -22.0))
+	match target_skin_id:
+		0:
+			# 0 = Standard: olive/navy tactical helmet, visor, chest rig & backpack
+			var m0: Dictionary = _skin_materials[0]
+			if head_pivot != null:
+				_add_gear_mesh(head_pivot, "StdHelmetDome", _get_sphere_mesh(&"std_helmet_dome", 0.182, 0.22), m0["helmet"], Vector3(0.0, 0.205, 0.01))
+				_add_gear_mesh(head_pivot, "StdHelmetBrim", _get_box_mesh(&"std_helmet_brim", Vector3(0.30, 0.032, 0.12)), m0["helmet"], Vector3(0.0, 0.19, -0.115))
+				_add_gear_mesh(head_pivot, "StdHelmetRim", _get_box_mesh(&"std_helmet_rim", Vector3(0.37, 0.038, 0.18)), m0["navy"], Vector3(0.0, 0.175, 0.02))
+				_add_gear_mesh(head_pivot, "StdVisor", _get_box_mesh(&"std_visor", Vector3(0.25, 0.055, 0.055)), m0["visor"], Vector3(0.0, 0.155, -0.165))
+			if torso_pivot != null:
+				_add_gear_mesh(torso_pivot, "StdChestRig", _get_box_mesh(&"std_chest_rig", Vector3(0.42, 0.25, 0.27)), m0["navy"], Vector3(0.0, 0.24, 0.0))
+				_add_gear_mesh(torso_pivot, "StdPouches", _get_box_mesh(&"std_pouches", Vector3(0.34, 0.095, 0.055)), m0["helmet"], Vector3(0.0, 0.16, -0.145))
+				_add_gear_mesh(torso_pivot, "StdBelt", _get_box_mesh(&"std_belt", Vector3(0.43, 0.055, 0.275)), m0["navy"], Vector3(0.0, 0.07, 0.0))
+				_add_gear_mesh(torso_pivot, "StdBackpack", _get_box_mesh(&"std_backpack", Vector3(0.28, 0.30, 0.14)), m0["pack"], Vector3(0.0, 0.23, 0.185))
+				_add_gear_mesh(torso_pivot, "StdBedroll", _get_cylinder_mesh(&"std_bedroll", 0.052, 0.052, 0.28), m0["navy"], Vector3(0.0, 0.39, 0.18), Vector3(0.0, 0.0, 90.0))
+		1:
+			# 1 = Pustynny Komandos: tan/sand camo, desert shemagh/scarf collar, tinted amber tactical goggles, tan shoulder pads
+			var m1: Dictionary = _skin_materials[1]
+			if head_pivot != null:
+				_add_gear_mesh(head_pivot, "DesertHelmet", _get_sphere_mesh(&"des_helmet", 0.178, 0.20), m1["tan_pad"], Vector3(0.0, 0.205, 0.01))
+				_add_gear_mesh(head_pivot, "DesertGogglesFrame", _get_box_mesh(&"des_gog_frame", Vector3(0.28, 0.072, 0.06)), m1["frame"], Vector3(0.0, 0.165, -0.16))
+				_add_gear_mesh(head_pivot, "DesertGogglesLens", _get_box_mesh(&"des_gog_lens", Vector3(0.24, 0.05, 0.04)), m1["amber_lens"], Vector3(0.0, 0.165, -0.175))
+				_add_gear_mesh(head_pivot, "DesertGogglesStrap", _get_box_mesh(&"des_gog_strap", Vector3(0.35, 0.035, 0.26)), m1["frame"], Vector3(0.0, 0.17, 0.0))
+			if torso_pivot != null:
+				_add_gear_mesh(torso_pivot, "DesertShemaghCollar", _get_cylinder_mesh(&"des_shemagh", 0.175, 0.215, 0.13), m1["shemagh"], Vector3(0.0, 0.41, -0.01))
+				_add_gear_mesh(torso_pivot, "DesertShemaghTail", _get_box_mesh(&"des_shemagh_tail", Vector3(0.16, 0.14, 0.055)), m1["shemagh"], Vector3(0.04, 0.33, -0.135), Vector3(12.0, 0.0, -8.0))
+				_add_gear_mesh(torso_pivot, "DesertChestRig", _get_box_mesh(&"des_chest_rig", Vector3(0.415, 0.21, 0.265)), m1["tan_pad"], Vector3(0.0, 0.21, 0.0))
+				_add_gear_mesh(torso_pivot, "DesertPack", _get_box_mesh(&"des_pack", Vector3(0.24, 0.23, 0.11)), m1["shemagh"], Vector3(0.0, 0.22, 0.17))
+			if left_arm != null:
+				_add_gear_mesh(left_arm, "DesertShoulderL", _get_box_mesh(&"des_shoulder", Vector3(0.15, 0.12, 0.17)), m1["tan_pad"], Vector3(-0.02, -0.02, -0.02))
+			if right_arm != null:
+				_add_gear_mesh(right_arm, "DesertShoulderR", _get_box_mesh(&"des_shoulder", Vector3(0.15, 0.12, 0.17)), m1["tan_pad"], Vector3(0.02, -0.02, -0.02))
+		2:
+			# 2 = Arktyczny Saper: snow-white & slate-blue armor, arctic fur-trimmed hood/collar, heavy frost backpack, glowing ice-blue visor
+			var m2: Dictionary = _skin_materials[2]
+			if head_pivot != null:
+				_add_gear_mesh(head_pivot, "ArcticHood", _get_sphere_mesh(&"arc_hood", 0.194, 0.27), m2["slate_armor"], Vector3(0.0, 0.165, 0.025))
+				_add_gear_mesh(head_pivot, "ArcticFurTrim", _get_cylinder_mesh(&"arc_fur_trim", 0.182, 0.192, 0.075), m2["fur"], Vector3(0.0, 0.21, -0.055), Vector3(18.0, 0.0, 0.0))
+				_add_gear_mesh(head_pivot, "ArcticIceVisor", _get_box_mesh(&"arc_visor", Vector3(0.24, 0.054, 0.052)), m2["ice_visor"], Vector3(0.0, 0.155, -0.17))
+			if torso_pivot != null:
+				_add_gear_mesh(torso_pivot, "ArcticFurCollar", _get_cylinder_mesh(&"arc_fur_collar", 0.205, 0.24, 0.115), m2["fur"], Vector3(0.0, 0.405, 0.0))
+				_add_gear_mesh(torso_pivot, "ArcticChestArmor", _get_box_mesh(&"arc_chest_armor", Vector3(0.43, 0.27, 0.28)), m2["slate_armor"], Vector3(0.0, 0.23, 0.0))
+				_add_gear_mesh(torso_pivot, "ArcticFrostPack", _get_box_mesh(&"arc_pack", Vector3(0.34, 0.35, 0.17)), m2["torso"], Vector3(0.0, 0.24, 0.20))
+				_add_gear_mesh(torso_pivot, "ArcticCryoTankL", _get_cylinder_mesh(&"arc_tank", 0.048, 0.048, 0.29), m2["slate_armor"], Vector3(-0.105, 0.25, 0.275))
+				_add_gear_mesh(torso_pivot, "ArcticCryoTankR", _get_cylinder_mesh(&"arc_tank", 0.048, 0.048, 0.29), m2["slate_armor"], Vector3(0.105, 0.25, 0.275))
+				_add_gear_mesh(torso_pivot, "ArcticPackCore", _get_box_mesh(&"arc_pack_core", Vector3(0.07, 0.18, 0.03)), m2["ice_visor"], Vector3(0.0, 0.25, 0.29))
+		3:
+			# 3 = Cyber-Oddział: dark carbon-titanium armor, glowing cyan neon visor strip, glowing shoulder energy fins, cyber power-core backpack
+			var m3: Dictionary = _skin_materials[3]
+			if head_pivot != null:
+				_add_gear_mesh(head_pivot, "CyberHelmet", _get_sphere_mesh(&"cyb_helmet", 0.185, 0.24), m3["carbon"], Vector3(0.0, 0.185, 0.01))
+				_add_gear_mesh(head_pivot, "CyberFaceplate", _get_box_mesh(&"cyb_faceplate", Vector3(0.25, 0.11, 0.075)), m3["carbon"], Vector3(0.0, 0.115, -0.145))
+				_add_gear_mesh(head_pivot, "CyberNeonVisor", _get_box_mesh(&"cyb_visor", Vector3(0.27, 0.036, 0.048)), m3["cyan_neon"], Vector3(0.0, 0.155, -0.178))
+				_add_gear_mesh(head_pivot, "CyberAntenna", _get_box_mesh(&"cyb_antenna", Vector3(0.024, 0.14, 0.024)), m3["cyan_neon"], Vector3(0.165, 0.25, 0.04))
+			if torso_pivot != null:
+				_add_gear_mesh(torso_pivot, "CyberChestArmor", _get_box_mesh(&"cyb_chest", Vector3(0.43, 0.29, 0.28)), m3["carbon"], Vector3(0.0, 0.24, 0.0))
+				_add_gear_mesh(torso_pivot, "CyberChestCore", _get_box_mesh(&"cyb_chest_core", Vector3(0.09, 0.09, 0.03)), m3["cyan_neon"], Vector3(0.0, 0.26, -0.145))
+				_add_gear_mesh(torso_pivot, "CyberBackpack", _get_box_mesh(&"cyb_pack", Vector3(0.30, 0.32, 0.15)), m3["carbon"], Vector3(0.0, 0.24, 0.19))
+				_add_gear_mesh(torso_pivot, "CyberPowerCore", _get_cylinder_mesh(&"cyb_core", 0.075, 0.075, 0.06, 12), m3["cyan_neon"], Vector3(0.0, 0.24, 0.265), Vector3(90.0, 0.0, 0.0))
+			if left_arm != null:
+				_add_gear_mesh(left_arm, "CyberShoulderL", _get_box_mesh(&"cyb_shoulder", Vector3(0.15, 0.11, 0.17)), m3["carbon"], Vector3(-0.02, -0.01, -0.01))
+				_add_gear_mesh(left_arm, "CyberEnergyFinL", _get_box_mesh(&"cyb_fin", Vector3(0.028, 0.15, 0.11)), m3["cyan_neon"], Vector3(-0.085, 0.07, 0.01), Vector3(0.0, 0.0, 22.0))
+			if right_arm != null:
+				_add_gear_mesh(right_arm, "CyberShoulderR", _get_box_mesh(&"cyb_shoulder", Vector3(0.15, 0.11, 0.17)), m3["carbon"], Vector3(0.02, -0.01, -0.01))
+				_add_gear_mesh(right_arm, "CyberEnergyFinR", _get_box_mesh(&"cyb_fin", Vector3(0.028, 0.15, 0.11)), m3["cyan_neon"], Vector3(0.085, 0.07, 0.01), Vector3(0.0, 0.0, -22.0))
 
 
 func apply_skin(skin_id: int) -> void:
@@ -474,7 +480,7 @@ func apply_skin(skin_id: int) -> void:
 	if not is_inside_tree():
 		return
 	_ensure_skin_materials()
-	_ensure_skin_gear()
+	_ensure_skin_gear(_skin_id)
 
 	var mats: Dictionary = _skin_materials.get(_skin_id, {})
 	var torso_mat: Material = mats.get("torso", null)
@@ -501,10 +507,3 @@ func apply_skin(skin_id: int) -> void:
 		var m := get_node_or_null(path) as MeshInstance3D
 		if m != null:
 			m.set_surface_override_material(0, boot_mat)
-
-	for id in _skin_gear_nodes:
-		var show_gear: bool = (id == _skin_id)
-		var nodes: Array = _skin_gear_nodes[id]
-		for gear_node in nodes:
-			if is_instance_valid(gear_node):
-				(gear_node as Node3D).visible = show_gear

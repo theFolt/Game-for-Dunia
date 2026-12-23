@@ -5,6 +5,15 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.6-beta",
+		"notes": [
+			"Znacznie zmniejszono odrzut (knockback) wrogów i całkowicie wyłączono go dla Bossów w obu trybach",
+			"Wyłączono Granatnik w walce, na drodze oraz w menu wyboru broni (zbyt obciążający dla Androida)",
+			"Podniesienie innej broni zatrzymuje teraz grę i wyświetla okno z propozycją wymiany (WEŹ / ZOSTAW)",
+			"Szeroki pakiet optymalizacji na Androida: skrócenie zasięgu kamery do 125m, usunięcie transparency przy śmierci zombie, tylko aktywny skin na żołnierzach, cache siatek/materiałów w cokołach, gigantach, strefach i segmencie drogi, O(1) ObjectPool oraz bezalokacyjny Łuk Elektryczny",
+		],
+	},
+	{
 		"version": "v0.8.5-beta-hotfix",
 		"notes": [
 			"Naprawiono przegrzewanie, spadki FPS przy Granatniku i crashe w Endless (dodano cooldown wibracji na Androidzie, limit eksplozji AoE na klatkę i throttling napisów BOOM!)",

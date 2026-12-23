@@ -2,6 +2,12 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.6-beta
+- Zmniejszono knockback przeciwników (`0.012` Tank/Tarczownik, `0.025` pozostali) i całkowicie wyłączono go dla Bossów (`0.0`) w Endless i kampanii.
+- Wyłączono **Granatnik** (`weapon_id == 3`) ze spawnu, menu i zapisu ze względu na obciążenie urządzeń mobilnych.
+- Podniesienie innej broni na drodze pauzuje grę i pokazuje okno z propozycją wymiany (`WEŹ` / `ZOSTAW`); przy tej samej broni okno się nie pojawia.
+- Głęboka optymalizacja CPU/GPU/pamięci: `Camera3D.far = 125.0`, `ambient_light_source = 2`, `O(1)` `ObjectPool.release()`, usunięcie `transparency` przy śmierci zombie i `rim_enabled`, budowanie tylko aktywnego skina na żołnierzach, statyczny cache siatek/materiałów w `HighwaySegment`, `GiantSquadUnit`, `GiantPedestal` i `PowerUpCrate`, bezalokacyjny `_trigger_chain_lightning`, `O(1)` `get_alive_enemy_count()`, leniwa przebudowa odległych segmentów przy zmianie biomu oraz cache tekstów HUD/`Label3D`.
+
 ## v0.8.5-beta-hotfix
 - Naprawiono przegrzewanie telefonu, spadki klatek przy Granatniku i crashe w długim Endless: dodano cooldown wibracji w `AudioManager.vibrate()` (`140 ms`), limit wywołań `_trigger_aoe_explosion` (`6`/klatkę), throttling efektów eksplozji (`0.12 s`) oraz ograniczono nadmiarowe napisy `BOOM!`.
 - Naprawiono odmrażanie przeszkód, bramek i zombie po pokonaniu Mini-Bossa w trybie Endless (`LaneObjectSpawner.unfreeze_scrolling`).

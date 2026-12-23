@@ -143,6 +143,14 @@ var _perk_triggered: bool = false
 var _perk_next_endless_wave: int = 3
 var _offered_perks: Array[int] = []
 var _hud_update_timer: float = 0.0
+var _last_hud_gold: int = -999
+var _last_hud_fps: int = -1
+var _last_progress_text: String = ""
+var _last_boss_hp_text: String = ""
+var _last_giant_text: String = ""
+var _last_powerup_text: String = ""
+var _last_shield_charges: int = -1
+var _last_adrenaline_text: String = ""
 
 const WEAPON_COUNT: int = 6
 const WEAPON_INFO: Array[Dictionary] = [
@@ -168,7 +176,7 @@ const WEAPON_INFO: Array[Dictionary] = [
 		"id": 3,
 		"name": "GRANATNIK",
 		"unlock_lvl": 15,
-		"desc": "Wolny (0.48x szybk.), 1.15x obr. + wybuch 2.6m (0.60x obr., omija tarcze).",
+		"desc": "Tymczasowo wyłączony dla wydajności Androida.",
 	},
 	{
 		"id": 4,
@@ -214,6 +222,11 @@ var _bestiary_panel: Control
 var _bestiary_list_vbox: VBoxContainer
 var _prestige_panel: Control
 var _prestige_info_label: Label
+var _weapon_swap_panel: Control
+var _weapon_swap_info_label: Label
+var _btn_weapon_swap_take: Button
+var _btn_weapon_swap_keep: Button
+var _pending_swap_weapon_id: int = -1
 var _missions_tab_idx: int = 0 # 0=Missions, 1=Daily Challenges
 var _btn_tab_missions: Button
 var _btn_tab_challenges: Button
@@ -275,6 +288,7 @@ func _ready() -> void:
 		combat.squad_damaged.connect(_on_squad_damaged)
 		combat.boss_spawned.connect(_on_boss_spawned)
 		combat.boss_defeated.connect(_on_boss_defeated)
+		combat.weapon_swap_offered.connect(_on_weapon_swap_offered)
 
 	if save_manager != null:
 		save_manager.data_changed.connect(_refresh_menu_ui)
@@ -515,7 +529,7 @@ func _process(delta: float) -> void:
 
 
 func _hide_all_modals() -> void:
-	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, dev_passcode_panel, patch_notes_panel, end_panel, boss_warning_overlay, perk_select_overlay, tutorial_overlay, _skins_panel, _bestiary_panel, _prestige_panel]:
+	for panel in [upgrades_panel, missions_panel, level_select_panel, pause_panel, settings_panel, credits_panel, dev_passcode_panel, patch_notes_panel, end_panel, boss_warning_overlay, perk_select_overlay, tutorial_overlay, _skins_panel, _bestiary_panel, _prestige_panel, _weapon_swap_panel]:
 		if panel != null:
 			panel.visible = false
 	_boss_warning_timer = 0.0
@@ -861,29 +875,39 @@ func _update_hud() -> void:
 			progress_bar.value = clear_prog * 100.0
 
 	if progress_label != null:
+		var prog_text: String = ""
 		if _current_level.is_endless:
-			progress_label.text = "ENDLESS  •  %d m  •  Fala %d" % [int(dist), combat.current_wave if combat != null else 1]
+			prog_text = "ENDLESS  •  %d m  •  Fala %d" % [int(dist), combat.current_wave if combat != null else 1]
 		elif _current_level.is_boss_rush:
 			var b_wave := combat.boss_rush_wave if combat != null else 1
-			progress_label.text = "BOSS RUSH  •  Boss #%d  •  %d m" % [b_wave, int(dist)]
+			prog_text = "BOSS RUSH  •  Boss #%d  •  %d m" % [b_wave, int(dist)]
 		elif combat != null and not combat.is_spawning_enabled:
 			var rem := combat.get_alive_enemy_count()
 			var gold_rem := lane_spawner.get_active_gold_count() if lane_spawner != null else 0
 			if rem == 0 and gold_rem > 0:
-				progress_label.text = "ZBIERZ ZŁOTO! (Pozostało: %d)" % gold_rem
+				prog_text = "ZBIERZ ZŁOTO! (Pozostało: %d)" % gold_rem
 			else:
-				progress_label.text = "WYCZYŚĆ HORDĘ! (Pozostało: %d)" % rem
+				prog_text = "WYCZYŚĆ HORDĘ! (Pozostało: %d)" % rem
 		else:
 			var pct := int(round((combat.get_enemy_clear_progress() if combat != null else 0.0) * 100.0))
-			progress_label.text = "%s  •  %d%%" % [_current_level.title, pct]
+			prog_text = "%s  •  %d%%" % [_current_level.title, pct]
+		if prog_text != _last_progress_text:
+			_last_progress_text = prog_text
+			progress_label.text = prog_text
 
 	if hud_gold_label != null and combat != null:
-		hud_gold_label.text = "—" if _current_level.is_endless else "%d" % combat.run_gold
+		var gold_key: int = -1 if _current_level.is_endless else combat.run_gold
+		if gold_key != _last_hud_gold:
+			_last_hud_gold = gold_key
+			hud_gold_label.text = "—" if _current_level.is_endless else "%d" % combat.run_gold
 
 	if hud_fps_label != null and save_manager != null:
 		hud_fps_label.visible = save_manager.show_fps
 		if save_manager.show_fps:
-			hud_fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+			var fps_val := Engine.get_frames_per_second()
+			if fps_val != _last_hud_fps:
+				_last_hud_fps = fps_val
+				hud_fps_label.text = "%d FPS" % fps_val
 
 	# Boss HP bar live update
 	if boss_bar_container != null and combat != null and combat.active_boss != null and combat.active_boss.is_alive:
@@ -893,7 +917,10 @@ func _update_hud() -> void:
 			boss_hp_bar.value = maxf(0.0, combat.active_boss.hp)
 		if boss_hp_label != null:
 			var enrage_tag := " (SZAŁ!)" if combat.active_boss.boss_enraged else ""
-			boss_hp_label.text = "%s%s  %d / %d" % [combat.active_boss.get_boss_title(), enrage_tag, ceili(maxf(0.0, combat.active_boss.hp)), ceili(combat.active_boss.max_hp)]
+			var boss_txt := "%s%s  %d / %d" % [combat.active_boss.get_boss_title(), enrage_tag, ceili(maxf(0.0, combat.active_boss.hp)), ceili(combat.active_boss.max_hp)]
+			if boss_txt != _last_boss_hp_text:
+				_last_boss_hp_text = boss_txt
+				boss_hp_label.text = boss_txt
 	elif boss_bar_container != null:
 		boss_bar_container.visible = false
 
@@ -905,32 +932,48 @@ func _update_hud() -> void:
 			for g in squad_giants:
 				max_t = maxf(max_t, g.time_remaining)
 			giant_pill.visible = true
-			giant_pill.text = " GIGANT x%d: %.1fs " % [squad_giants.size(), max_t]
+			var giant_txt := " GIGANT x%d: %.1fs " % [squad_giants.size(), max_t]
+			if giant_txt != _last_giant_text:
+				_last_giant_text = giant_txt
+				giant_pill.text = giant_txt
 		else:
 			giant_pill.visible = false
 
 	if powerup_pill != null and combat != null:
 		if combat.triple_shot_timer > 0.0:
 			powerup_pill.visible = true
-			powerup_pill.text = " 3x STRZAŁ: %.1fs " % combat.triple_shot_timer
+			var p_txt := " 3x STRZAŁ: %.1fs " % combat.triple_shot_timer
+			if p_txt != _last_powerup_text:
+				_last_powerup_text = p_txt
+				powerup_pill.text = p_txt
 		elif combat.piercing_timer > 0.0:
 			powerup_pill.visible = true
-			powerup_pill.text = " PRZEBICIE: %.1fs " % combat.piercing_timer
+			var p_txt := " PRZEBICIE: %.1fs " % combat.piercing_timer
+			if p_txt != _last_powerup_text:
+				_last_powerup_text = p_txt
+				powerup_pill.text = p_txt
 		else:
 			powerup_pill.visible = false
 
 	if shield_pill != null and combat != null:
 		shield_pill.visible = combat.shield_charges > 0
-		if combat.shield_charges > 0:
+		if combat.shield_charges > 0 and combat.shield_charges != _last_shield_charges:
+			_last_shield_charges = combat.shield_charges
 			shield_pill.text = " TARCZA x%d " % combat.shield_charges
 
 	if adrenaline_pill != null and combat != null:
 		if combat.fever_timer > 0.0:
 			adrenaline_pill.visible = true
-			adrenaline_pill.text = " 🔥 GORĄCZKA: %.1fs " % combat.fever_timer
+			var adr_txt := " 🔥 GORĄCZKA: %.1fs " % combat.fever_timer
+			if adr_txt != _last_adrenaline_text:
+				_last_adrenaline_text = adr_txt
+				adrenaline_pill.text = adr_txt
 		elif combat.adrenaline > 0.0:
 			adrenaline_pill.visible = true
-			adrenaline_pill.text = " ADRENALINA: %d%% " % int(combat.adrenaline)
+			var adr_txt := " ADRENALINA: %d%% " % int(combat.adrenaline)
+			if adr_txt != _last_adrenaline_text:
+				_last_adrenaline_text = adr_txt
+				adrenaline_pill.text = adr_txt
 		else:
 			adrenaline_pill.visible = false
 
@@ -1982,6 +2025,7 @@ func _setup_dynamic_ui() -> void:
 	_setup_skins_modal(ui_root)
 	_setup_bestiary_modal(ui_root)
 	_setup_prestige_modal(ui_root)
+	_setup_weapon_swap_modal(ui_root)
 
 
 func _make_card_style() -> StyleBoxFlat:
@@ -2113,6 +2157,11 @@ func _refresh_upgrades_weapons_and_prestige() -> void:
 		var btn := _weapon_grid_buttons[i]
 		var w_info: Dictionary = WEAPON_INFO[i]
 		var wid := int(w_info["id"])
+		if wid == 3:
+			btn.disabled = true
+			btn.text = "GRANATNIK (WYŁĄCZONY)"
+			btn.remove_theme_color_override("font_color")
+			continue
 		var unlocked := save_manager.is_weapon_unlocked(wid)
 		var is_sel := (save_manager.selected_weapon == wid)
 		btn.disabled = not unlocked
@@ -2128,6 +2177,8 @@ func _refresh_upgrades_weapons_and_prestige() -> void:
 
 	if _weapon_desc_label != null:
 		var sel := clampi(save_manager.selected_weapon, 0, WEAPON_INFO.size() - 1)
+		if sel == 3:
+			sel = 0
 		var info: Dictionary = WEAPON_INFO[sel]
 		_weapon_desc_label.text = "%s: %s" % [str(info["name"]), str(info["desc"])]
 
@@ -2143,7 +2194,7 @@ func _refresh_upgrades_weapons_and_prestige() -> void:
 
 
 func _on_select_weapon_from_upgrades(weapon_id: int) -> void:
-	if save_manager == null or not save_manager.is_weapon_unlocked(weapon_id):
+	if weapon_id == 3 or save_manager == null or not save_manager.is_weapon_unlocked(weapon_id):
 		return
 	save_manager.selected_weapon = weapon_id
 	save_manager.save_data()
@@ -2463,4 +2514,88 @@ func _on_confirm_prestige_pressed() -> void:
 			audio_manager.play("victory", -3.0, 0.0, 150)
 			audio_manager.vibrate(60)
 		_refresh_menu_ui()
+
+
+func _setup_weapon_swap_modal(ui_root: Control) -> void:
+	var shell := _build_modal_shell("WeaponSwapPanel", "ZNALEZIONO NOWĄ BROŃ!", Color(0.75, 0.48, 1.0, 1.0), 860.0)
+	_weapon_swap_panel = shell["panel"]
+	_weapon_swap_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	var vbox: VBoxContainer = shell["vbox"]
+	ui_root.add_child(_weapon_swap_panel)
+
+	_weapon_swap_info_label = Label.new()
+	_weapon_swap_info_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_weapon_swap_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_weapon_swap_info_label.add_theme_font_size_override("font_size", 24)
+	_weapon_swap_info_label.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 1.0))
+	vbox.add_child(_weapon_swap_info_label)
+
+	_btn_weapon_swap_take = Button.new()
+	_btn_weapon_swap_take.custom_minimum_size = Vector2(0, 82)
+	_btn_weapon_swap_take.add_theme_font_size_override("font_size", 28)
+	_btn_weapon_swap_take.text = "WEŹ NOWĄ BROŃ"
+	var take_st := StyleBoxFlat.new()
+	take_st.bg_color = Color(0.16, 0.56, 0.34, 1.0)
+	take_st.set_corner_radius_all(14)
+	_btn_weapon_swap_take.add_theme_stylebox_override("normal", take_st)
+	_btn_weapon_swap_take.pressed.connect(_on_weapon_swap_take_pressed)
+	vbox.add_child(_btn_weapon_swap_take)
+
+	_btn_weapon_swap_keep = Button.new()
+	_btn_weapon_swap_keep.custom_minimum_size = Vector2(0, 74)
+	_btn_weapon_swap_keep.add_theme_font_size_override("font_size", 26)
+	_btn_weapon_swap_keep.text = "ZOSTAW OBECNĄ"
+	_btn_weapon_swap_keep.pressed.connect(_on_weapon_swap_keep_pressed)
+	vbox.add_child(_btn_weapon_swap_keep)
+
+
+func _on_weapon_swap_offered(new_weapon_id: int) -> void:
+	if state != GameState.PLAYING or combat == null:
+		return
+	if new_weapon_id == 3 or new_weapon_id == combat.get_weapon_type():
+		return
+
+	var cur_id := clampi(combat.get_weapon_type(), 0, WEAPON_INFO.size() - 1)
+	var new_id := clampi(new_weapon_id, 0, WEAPON_INFO.size() - 1)
+	_pending_swap_weapon_id = new_id
+
+	var cur_info: Dictionary = WEAPON_INFO[cur_id]
+	var new_info: Dictionary = WEAPON_INFO[new_id]
+	var cur_name := str(cur_info["name"])
+	var new_name := str(new_info["name"])
+
+	if _weapon_swap_info_label != null:
+		_weapon_swap_info_label.text = (
+			"OBECNA BROŃ: %s\n%s\n\n"
+			+ "NOWA BROŃ: %s\n%s"
+		) % [cur_name, str(cur_info["desc"]), new_name, str(new_info["desc"])]
+	if _btn_weapon_swap_take != null:
+		_btn_weapon_swap_take.text = "WEŹ %s" % new_name
+	if _btn_weapon_swap_keep != null:
+		_btn_weapon_swap_keep.text = "ZOSTAW %s" % cur_name
+	if _weapon_swap_panel != null:
+		_weapon_swap_panel.visible = true
+	get_tree().paused = true
+
+
+func _on_weapon_swap_take_pressed() -> void:
+	_click()
+	if combat != null and _pending_swap_weapon_id >= 0 and _pending_swap_weapon_id != 3:
+		combat.set_weapon_type(_pending_swap_weapon_id)
+		var w_name := str(WEAPON_INFO[clampi(_pending_swap_weapon_id, 0, WEAPON_INFO.size() - 1)]["name"])
+		if squad != null:
+			FloatingPopup.spawn(combat, squad.position + Vector3(0.0, 1.5, -1.5), "BROŃ: %s!" % w_name, Color(0.75, 0.42, 1.0, 1.0), 96)
+	_pending_swap_weapon_id = -1
+	if _weapon_swap_panel != null:
+		_weapon_swap_panel.visible = false
+	get_tree().paused = false
+
+
+func _on_weapon_swap_keep_pressed() -> void:
+	_click()
+	_pending_swap_weapon_id = -1
+	if _weapon_swap_panel != null:
+		_weapon_swap_panel.visible = false
+	get_tree().paused = false
+
 

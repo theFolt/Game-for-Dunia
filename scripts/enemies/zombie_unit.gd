@@ -379,10 +379,10 @@ func apply_damage(amount: float, bypass_shield: bool = false) -> bool:
 	if zombie_type == ZombieType.BOSS and not boss_enraged and hp <= max_hp * 0.40 and hp > 0.0:
 		boss_enraged = true
 
-	# Light knockback along -Z (disabled for dueling Boss and stopped Spitter so they stay planted).
+	# Subtle knockback along -Z (disabled for Boss and stopped Spitter so they stay planted).
 	var knockback := 0.0
-	if not ((zombie_type == ZombieType.BOSS and is_boss_dueling) or (zombie_type == ZombieType.SPITTER and _is_spitter_stopped)):
-		knockback = 0.08 if (zombie_type == ZombieType.TANK or zombie_type == ZombieType.BOSS or zombie_type == ZombieType.SHIELD) else 0.24
+	if not (zombie_type == ZombieType.BOSS or (zombie_type == ZombieType.SPITTER and _is_spitter_stopped)):
+		knockback = 0.012 if (zombie_type == ZombieType.TANK or zombie_type == ZombieType.SHIELD) else 0.025
 	position.z -= knockback
 
 	if hp <= 0.0:
@@ -738,7 +738,6 @@ func _animate_death() -> void:
 		_rig_root.position.y = lerpf(0.0, -0.68 * _base_scale, progress)
 
 		var fade_t := clampf((progress - 0.35) / 0.65, 0.0, 1.0)
-		_set_mesh_transparency(fade_t)
 		var shrink := lerpf(_base_scale, _base_scale * 0.72, fade_t)
 		_rig_root.scale = Vector3.ONE * shrink
 
@@ -1432,9 +1431,6 @@ static func _make_body_mat(color: Color, metallic_val: float, rough_val: float) 
 	m.albedo_color = color
 	m.metallic = metallic_val
 	m.roughness = rough_val
-	m.rim_enabled = true
-	m.rim = 0.32
-	m.rim_tint = 0.55
 	return m
 
 

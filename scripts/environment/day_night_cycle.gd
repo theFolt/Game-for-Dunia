@@ -71,10 +71,14 @@ const KEYFRAMES: Array[Dictionary] = [
 const UPDATE_INTERVAL: float = 0.1
 var _accum: float = 0.0
 var _weather_particles: CPUParticles3D
+var _cached_sky_tint: Color = Color.WHITE
+var _cached_fog_tint: Color = Color.WHITE
+var _cached_light_tint: Color = Color.WHITE
 
 
 func _ready() -> void:
 	time_of_day = fposmod(start_time_of_day, 1.0)
+	_refresh_biome_palette_cache(current_biome_id)
 	_init_weather_particles()
 	_update_weather_particles(current_biome_id)
 	_apply_cycle(time_of_day)
@@ -82,8 +86,16 @@ func _ready() -> void:
 
 func set_biome(biome_id: int) -> void:
 	current_biome_id = biome_id
+	_refresh_biome_palette_cache(biome_id)
 	_update_weather_particles(biome_id)
 	_apply_cycle(time_of_day)
+
+
+func _refresh_biome_palette_cache(biome_id: int) -> void:
+	var palette: Dictionary = BiomeConfig.get_biome_palette(biome_id)
+	_cached_sky_tint = palette.get("sky_tint", Color.WHITE) as Color
+	_cached_fog_tint = palette.get("fog_tint", Color.WHITE) as Color
+	_cached_light_tint = palette.get("light_tint", Color.WHITE) as Color
 
 
 func _init_weather_particles() -> void:
@@ -252,15 +264,10 @@ func _apply_cycle(t: float) -> void:
 	var sun_eng: float = lerpf(float(kf_a["sun_energy"]), float(kf_b["sun_energy"]), u)
 	var amb_eng: float = lerpf(float(kf_a["ambient_energy"]), float(kf_b["ambient_energy"]), u)
 
-	var palette: Dictionary = BiomeConfig.get_biome_palette(current_biome_id)
-	var sky_tint: Color = palette.get("sky_tint", Color.WHITE) as Color
-	var fog_tint: Color = palette.get("fog_tint", Color.WHITE) as Color
-	var light_tint: Color = palette.get("light_tint", Color.WHITE) as Color
-
-	sky_top = _apply_tint(sky_top, sky_tint, 0.45)
-	sky_hor = _apply_tint(sky_hor, sky_tint, 0.45)
-	var fog_col := _apply_tint(sky_hor, fog_tint, 0.50)
-	sun_col = _apply_tint(sun_col, light_tint, 0.35)
+	sky_top = _apply_tint(sky_top, _cached_sky_tint, 0.45)
+	sky_hor = _apply_tint(sky_hor, _cached_sky_tint, 0.45)
+	var fog_col := _apply_tint(sky_hor, _cached_fog_tint, 0.50)
+	sun_col = _apply_tint(sun_col, _cached_light_tint, 0.35)
 
 	if world_env != null and world_env.environment != null:
 		var env := world_env.environment

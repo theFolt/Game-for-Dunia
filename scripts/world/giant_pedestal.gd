@@ -32,16 +32,17 @@ var _pulse_phase: float = 0.0
 @onready var _statue_pivot: Node3D = get_node_or_null("StatuePivot") as Node3D
 @onready var _status_label: Label3D = $StatusLabel
 
-var _statue_armor_mat: StandardMaterial3D
-var _statue_accent_mat: StandardMaterial3D
-var _rune_mat: StandardMaterial3D
-var _glow_mat: StandardMaterial3D
+var _armor_meshes: Array[MeshInstance3D] = []
+var _rune_meshes: Array[MeshInstance3D] = []
 
 var _minigun_node: Node3D
 var _grenadier_node: Node3D
 var _laser_node: Node3D
 
 static var _mats_ready: bool = false
+static var _unit_box: BoxMesh
+static var _unit_cylinder: CylinderMesh
+static var _beret_mesh: CylinderMesh
 static var _mat_leather_dark: StandardMaterial3D
 static var _mat_pants_blue: StandardMaterial3D
 static var _mat_beret: StandardMaterial3D
@@ -54,6 +55,11 @@ static var _mat_silver: StandardMaterial3D
 static var _mat_gunmetal: StandardMaterial3D
 static var _mat_weathered_stone: StandardMaterial3D
 static var _statue_trim_mat: StandardMaterial3D
+static var _mat_armor_normal: StandardMaterial3D
+static var _mat_armor_flash: StandardMaterial3D
+static var _mats_accent: Array[StandardMaterial3D] = []
+static var _mats_rune: Array[StandardMaterial3D] = []
+static var _mats_glow: Array[StandardMaterial3D] = []
 
 
 func _ready() -> void:
@@ -68,6 +74,23 @@ static func _ensure_shared_materials() -> void:
 	if _mats_ready:
 		return
 	_mats_ready = true
+
+	_unit_box = BoxMesh.new()
+	_unit_box.size = Vector3.ONE
+
+	_unit_cylinder = CylinderMesh.new()
+	_unit_cylinder.top_radius = 0.5
+	_unit_cylinder.bottom_radius = 0.5
+	_unit_cylinder.height = 1.0
+	_unit_cylinder.radial_segments = 12
+	_unit_cylinder.rings = 1
+
+	_beret_mesh = CylinderMesh.new()
+	_beret_mesh.top_radius = 0.23
+	_beret_mesh.bottom_radius = 0.19
+	_beret_mesh.height = 0.12
+	_beret_mesh.radial_segments = 12
+	_beret_mesh.rings = 1
 
 	_mat_leather_dark = StandardMaterial3D.new()
 	_mat_leather_dark.albedo_color = Color(0.14, 0.14, 0.16, 1.0)
@@ -123,29 +146,63 @@ static func _ensure_shared_materials() -> void:
 	_statue_trim_mat.roughness = 0.26
 	_statue_trim_mat.metallic = 0.80
 
+	_mat_armor_normal = StandardMaterial3D.new()
+	_mat_armor_normal.albedo_color = Color(0.11, 0.40, 0.76, 1.0)
+	_mat_armor_normal.roughness = 0.65
+	_mat_armor_normal.metallic = 0.05
+
+	_mat_armor_flash = StandardMaterial3D.new()
+	_mat_armor_flash.albedo_color = Color(0.11, 0.40, 0.76, 1.0)
+	_mat_armor_flash.roughness = 0.65
+	_mat_armor_flash.metallic = 0.05
+	_mat_armor_flash.emission_enabled = true
+	_mat_armor_flash.emission = Color(0.55, 0.90, 1.0, 1.0)
+	_mat_armor_flash.emission_energy_multiplier = 2.2
+
+	var accent_cols: Array[Color] = [
+		Color(1.0, 0.76, 0.22, 1.0),
+		Color(1.0, 0.42, 0.16, 1.0),
+		Color(0.24, 0.92, 1.0, 1.0),
+	]
+	var rune_cols: Array[Color] = [
+		Color(0.88, 0.66, 0.24, 1.0),
+		Color(1.0, 0.48, 0.18, 1.0),
+		Color(0.24, 0.92, 1.0, 1.0),
+	]
+	_mats_accent.clear()
+	_mats_rune.clear()
+	_mats_glow.clear()
+	for i in range(3):
+		var am := StandardMaterial3D.new()
+		am.albedo_color = accent_cols[i]
+		am.emission_enabled = true
+		am.emission = accent_cols[i]
+		am.emission_energy_multiplier = 1.8
+		_mats_accent.append(am)
+
+		var rm := StandardMaterial3D.new()
+		rm.albedo_color = rune_cols[i]
+		rm.emission_enabled = true
+		rm.emission = rune_cols[i]
+		rm.emission_energy_multiplier = 1.6
+		_mats_rune.append(rm)
+
+		var gm := StandardMaterial3D.new()
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gm.albedo_color = Color(rune_cols[i].r, rune_cols[i].g, rune_cols[i].b, 0.35)
+		_mats_glow.append(gm)
+
 
 func _init_instance_materials() -> void:
-	_statue_armor_mat = StandardMaterial3D.new()
-	_statue_armor_mat.albedo_color = Color(0.11, 0.40, 0.76, 1.0)
-	_statue_armor_mat.roughness = 0.65
-	_statue_armor_mat.metallic = 0.05
-
-	_statue_accent_mat = StandardMaterial3D.new()
-	_statue_accent_mat.emission_enabled = true
-	_statue_accent_mat.emission_energy_multiplier = 1.8
-
-	_rune_mat = StandardMaterial3D.new()
-	_rune_mat.emission_enabled = true
-	_rune_mat.emission_energy_multiplier = 1.6
+	_rune_meshes.clear()
 	if _rune_ring != null:
-		_rune_ring.material_override = _rune_mat
+		_rune_ring.material_override = _mats_rune[0]
 		_rune_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_rune_meshes.append(_rune_ring)
 
-	_glow_mat = StandardMaterial3D.new()
-	_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if _base_glow != null:
-		_base_glow.material_override = _glow_mat
+		_base_glow.material_override = _mats_glow[0]
 		_base_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -164,8 +221,9 @@ func _build_pedestal_carvings() -> void:
 		var angle := float(i) * TAU / 8.0
 		var rx := cos(angle) * 1.02
 		var rz := sin(angle) * 1.02
-		var glyph := _add_box(_pedestal_base, Vector3(0.14, 0.06, 0.04), Vector3(rx, 0.28, rz), _rune_mat)
+		var glyph := _add_box(_pedestal_base, Vector3(0.14, 0.06, 0.04), Vector3(rx, 0.28, rz), _mats_rune[0])
 		glyph.rotation.y = -angle + PI * 0.5
+		_rune_meshes.append(glyph)
 
 
 func _build_statue() -> void:
@@ -173,6 +231,7 @@ func _build_statue() -> void:
 		return
 	for child in _statue_pivot.get_children():
 		child.queue_free()
+	_armor_meshes.clear()
 
 	# Statue faces +Z (toward the approaching player)
 	var statue := Node3D.new()
@@ -203,7 +262,7 @@ func _build_statue() -> void:
 	_add_box(torso, Vector3(0.14, 0.12, 0.08), Vector3(0.22, 0.06, -0.22), _mat_leather_dark)
 
 	# Blue sleeveless vest + tanned V-neck & muscular neck
-	_add_box(torso, Vector3(0.70, 0.52, 0.44), Vector3(0.0, 0.36, 0.0), _statue_armor_mat)
+	_armor_meshes.append(_add_box(torso, Vector3(0.70, 0.52, 0.44), Vector3(0.0, 0.36, 0.0), _mat_armor_normal))
 	_add_box(torso, Vector3(0.26, 0.16, 0.06), Vector3(0.0, 0.54, -0.205), _mat_skin)
 	_add_box(torso, Vector3(0.30, 0.14, 0.26), Vector3(0.0, 0.65, 0.0), _mat_skin)
 	_add_box(torso, Vector3(0.05, 0.22, 0.34), Vector3(-0.355, 0.50, 0.0), _mat_frayed_trim)
@@ -237,8 +296,11 @@ func _build_statue() -> void:
 	beret.position = Vector3(0.03, 0.19, 0.0)
 	beret.rotation = Vector3(0.06, 0.0, -0.18)
 	head.add_child(beret)
-	var beret_mi := _add_cylinder(beret, 0.23, 0.12, Vector3.ZERO, _mat_beret)
-	(beret_mi.mesh as CylinderMesh).bottom_radius = 0.19
+	var beret_mi := MeshInstance3D.new()
+	beret_mi.mesh = _beret_mesh
+	beret_mi.material_override = _mat_beret
+	beret_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beret.add_child(beret_mi)
 	_add_cylinder(beret, 0.185, 0.03, Vector3(0.0, -0.055, 0.0), _mat_leather_dark)
 	_add_box(beret, Vector3(0.06, 0.06, 0.04), Vector3(-0.08, 0.0, -0.195), _mat_silver)
 
@@ -269,28 +331,27 @@ func _build_statue() -> void:
 	_grenadier_node = Node3D.new()
 	weapon_pivot.add_child(_grenadier_node)
 	_add_box(_grenadier_node, Vector3(0.32, 0.30, 0.46), Vector3(0.0, 0.02, -0.08), _mat_gunmetal)
-	var g_drum := _add_cylinder(_grenadier_node, 0.19, 0.22, Vector3(0.0, -0.04, -0.10), _statue_accent_mat)
+	var g_drum := _add_cylinder(_grenadier_node, 0.19, 0.22, Vector3(0.0, -0.04, -0.10), _mats_accent[Archetype.GRENADIER])
 	g_drum.rotation.x = PI * 0.5
 	var g_barrel := _add_cylinder(_grenadier_node, 0.11, 0.46, Vector3(0.0, 0.05, -0.46), _mat_leather_dark)
 	g_barrel.rotation.x = PI * 0.5
-	var g_muzzle := _add_cylinder(_grenadier_node, 0.135, 0.10, Vector3(0.0, 0.05, -0.68), _statue_accent_mat)
+	var g_muzzle := _add_cylinder(_grenadier_node, 0.135, 0.10, Vector3(0.0, 0.05, -0.68), _mats_accent[Archetype.GRENADIER])
 	g_muzzle.rotation.x = PI * 0.5
 
 	_laser_node = Node3D.new()
 	weapon_pivot.add_child(_laser_node)
-	_add_box(_laser_node, Vector3(0.26, 0.26, 0.50), Vector3(0.0, 0.0, -0.10), _statue_armor_mat)
-	_add_box(_laser_node, Vector3(0.30, 0.08, 0.56), Vector3(0.0, 0.0, -0.34), _statue_accent_mat)
+	_armor_meshes.append(_add_box(_laser_node, Vector3(0.26, 0.26, 0.50), Vector3(0.0, 0.0, -0.10), _mat_armor_normal))
+	_add_box(_laser_node, Vector3(0.30, 0.08, 0.56), Vector3(0.0, 0.0, -0.34), _mats_accent[Archetype.LASER])
 	var l_barrel := _add_cylinder(_laser_node, 0.075, 0.48, Vector3(0.0, 0.0, -0.48), _mat_gunmetal)
 	l_barrel.rotation.x = PI * 0.5
-	var l_emitter := _add_cylinder(_laser_node, 0.095, 0.08, Vector3(0.0, 0.0, -0.72), _statue_accent_mat)
+	var l_emitter := _add_cylinder(_laser_node, 0.095, 0.08, Vector3(0.0, 0.0, -0.72), _mats_accent[Archetype.LASER])
 	l_emitter.rotation.x = PI * 0.5
 
 
 func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = _unit_box
+	mi.scale = size
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
@@ -300,12 +361,8 @@ func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> Mes
 
 func _add_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = height
-	cm.radial_segments = 12
-	mi.mesh = cm
+	mi.mesh = _unit_cylinder
+	mi.scale = Vector3(radius * 2.0, height, radius * 2.0)
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = pos
@@ -339,10 +396,9 @@ func add_charge(amount: int = 1) -> bool:
 
 	current_charge = mini(required_charge, current_charge + amount)
 	_flash_timer = 0.06
-	if _statue_armor_mat != null:
-		_statue_armor_mat.emission_enabled = true
-		_statue_armor_mat.emission = Color(0.55, 0.90, 1.0, 1.0)
-		_statue_armor_mat.emission_energy_multiplier = 2.2
+	for mi in _armor_meshes:
+		if is_instance_valid(mi):
+			mi.material_override = _mat_armor_flash
 
 	if current_charge >= required_charge:
 		_complete_recruitment()
@@ -389,32 +445,20 @@ func _process(delta: float) -> void:
 
 
 func _apply_tint() -> void:
-	var armor_col := Color(0.11, 0.40, 0.76, 1.0)
-	var accent_col := Color(1.0, 0.76, 0.22, 1.0)
-	var rune_col := Color(0.88, 0.66, 0.24, 1.0)
+	var arch_idx := clampi(int(archetype), 0, 2)
 
-	match archetype:
-		Archetype.GRENADIER:
-			accent_col = Color(1.0, 0.42, 0.16, 1.0)
-			rune_col = Color(1.0, 0.48, 0.18, 1.0)
-		Archetype.LASER:
-			accent_col = Color(0.24, 0.92, 1.0, 1.0)
-			rune_col = Color(0.24, 0.92, 1.0, 1.0)
+	if _flash_timer <= 0.0:
+		for mi in _armor_meshes:
+			if is_instance_valid(mi):
+				mi.material_override = _mat_armor_normal
 
-	if _statue_armor_mat != null:
-		_statue_armor_mat.albedo_color = armor_col
-		_statue_armor_mat.emission_enabled = false
+	var rune_mat := _mats_rune[arch_idx]
+	for rmi in _rune_meshes:
+		if is_instance_valid(rmi):
+			rmi.material_override = rune_mat
 
-	if _statue_accent_mat != null:
-		_statue_accent_mat.albedo_color = accent_col
-		_statue_accent_mat.emission = accent_col
-
-	if _rune_mat != null:
-		_rune_mat.albedo_color = rune_col
-		_rune_mat.emission = rune_col
-
-	if _glow_mat != null:
-		_glow_mat.albedo_color = Color(rune_col.r, rune_col.g, rune_col.b, 0.35)
+	if _base_glow != null:
+		_base_glow.material_override = _mats_glow[arch_idx]
 
 
 func _refresh_visuals() -> void:

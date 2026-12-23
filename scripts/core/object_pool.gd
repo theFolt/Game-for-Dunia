@@ -41,6 +41,7 @@ func acquire() -> Node3D:
 
 	node.visible = true
 	node.set_process(true)
+	node.set_meta(&"_pool_idx", _active.size())
 	_active.append(node)
 	return node
 
@@ -48,13 +49,16 @@ func acquire() -> Node3D:
 func release(node: Node3D) -> void:
 	if node == null:
 		return
-	var idx := _active.find(node)
-	if idx != -1:
+	var idx: int = int(node.get_meta(&"_pool_idx", -1))
+	if idx >= 0 and idx < _active.size() and _active[idx] == node:
 		# O(1) swap-and-pop removal from active array.
 		var last_idx := _active.size() - 1
 		if idx != last_idx:
-			_active[idx] = _active[last_idx]
+			var moved := _active[last_idx]
+			_active[idx] = moved
+			moved.set_meta(&"_pool_idx", idx)
 		_active.pop_back()
+	node.set_meta(&"_pool_idx", -1)
 
 	_deactivate_node(node)
 	_inactive.append(node)
@@ -62,6 +66,7 @@ func release(node: Node3D) -> void:
 
 func release_all() -> void:
 	for node in _active:
+		node.set_meta(&"_pool_idx", -1)
 		_deactivate_node(node)
 		_inactive.append(node)
 	_active.clear()

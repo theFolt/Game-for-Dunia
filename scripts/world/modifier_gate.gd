@@ -29,6 +29,7 @@ var _hit_count: int = 0
 var _hit_progress: float = 0.0
 var _move_phase: float = 0.0
 var _move_center_x: float = 0.0
+var _last_label_text: String = ""
 
 @onready var _panel_mesh: MeshInstance3D = $Panel
 @onready var _label: Label3D = $Label
@@ -150,8 +151,10 @@ func _process(delta: float) -> void:
 	if _pulse_timer > 0.0:
 		_pulse_timer -= delta
 		scale = Vector3(1.06, 1.06, 1.06)
-	else:
+	elif not scale.is_equal_approx(Vector3.ONE):
 		scale = scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+		if scale.is_equal_approx(Vector3.ONE):
+			scale = Vector3.ONE
 
 	if position.z > 12.0:
 		queue_free()
@@ -163,20 +166,25 @@ func _refresh_visuals() -> void:
 	_ensure_shared_materials()
 
 	var target_mat: StandardMaterial3D = _mat_blue
+	var new_text: String = ""
 	match gate_type:
 		GateType.ADD_SOLDIERS:
 			if value >= 0:
-				_label.text = "+%d" % value
+				new_text = "+%d" % value
 				target_mat = _mat_blue
 			else:
-				_label.text = "%d" % value
+				new_text = "%d" % value
 				target_mat = _mat_red
 		GateType.MULTIPLY_SOLDIERS:
-			_label.text = "x%d" % value
+			new_text = "x%d" % value
 			target_mat = _mat_green
 		GateType.FIRE_RATE_BOOST:
-			_label.text = "+%d%%\nOGIEŃ" % value
+			new_text = "+%d%%\nOGIEŃ" % value
 			target_mat = _mat_gold
+
+	if new_text != _last_label_text:
+		_last_label_text = new_text
+		_label.text = new_text
 
 	if _panel_mesh != null:
 		_panel_mesh.material_override = target_mat

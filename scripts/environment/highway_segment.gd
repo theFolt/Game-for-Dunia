@@ -407,7 +407,7 @@ func _rebuild_geometry() -> void:
 			pole.offset = Vector2(0, 118)
 			pole.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 			pole.shaded = false
-			pole.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+			pole.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			pole.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pole.position = Vector3(side * (rail_x + 0.55), 0.0, 0.0)
@@ -666,7 +666,7 @@ func _build_road_decals() -> void:
 			deb.offset = Vector2(0, 70)
 			deb.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 			deb.shaded = false
-			deb.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+			deb.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 			deb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			deb.modulate = Color(0.82, 0.80, 0.76, 0.92)
 			deb.position = Vector3(side * (HighwayConfig.GUARDRAIL_HALF_X - 0.65), 0.02, 0.0)
@@ -1077,11 +1077,12 @@ func _randomize_volcanic_slot(slot: Dictionary) -> void:
 
 
 func _add_box(node_name: String, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+	if _unit_box == null:
+		_ensure_shared_materials()
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = node_name
-	var box := BoxMesh.new()
-	box.size = size
-	mesh_instance.mesh = box
+	mesh_instance.mesh = _unit_box
+	mesh_instance.scale = size
 	mesh_instance.material_override = mat
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mesh_instance.position = pos

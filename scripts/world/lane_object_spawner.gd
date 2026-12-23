@@ -367,7 +367,8 @@ func _spawn_weapon_pickup(road_speed: float) -> bool:
 	var pickup := POWERUP_SCENE.instantiate() as PowerUpCrate
 	pickup.position = spot["pos"]
 	add_child(pickup)
-	var w_id := randi_range(1, 5)
+	var allowed_weapons := [1, 2, 4, 5]
+	var w_id: int = allowed_weapons[randi() % allowed_weapons.size()]
 	pickup.setup_weapon_pickup(w_id, road_speed)
 	weapon_pickups.append(pickup)
 	return true

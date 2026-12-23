@@ -37,8 +37,14 @@ func get_soldiers() -> Array[SoldierUnit]:
 	return _soldiers
 
 
+func _prune_giants() -> void:
+	for i in range(_giants.size() - 1, -1, -1):
+		if not is_instance_valid(_giants[i]):
+			_giants.remove_at(i)
+
+
 func get_giants() -> Array[GiantSquadUnit]:
-	_giants = _giants.filter(func(g: GiantSquadUnit) -> bool: return is_instance_valid(g))
+	_prune_giants()
 	return _giants
 
 
@@ -78,7 +84,7 @@ func clear_giants() -> void:
 
 
 func add_giant_member(archetype: int, duration: float = 14.0) -> GiantSquadUnit:
-	_giants = _giants.filter(func(g: GiantSquadUnit) -> bool: return is_instance_valid(g))
+	_prune_giants()
 	if _giants.size() >= max_giants_in_squad:
 		var oldest := _giants[0]
 		oldest.setup(archetype, duration)
@@ -104,7 +110,7 @@ func _on_giant_expired(unit: GiantSquadUnit) -> void:
 
 
 func _layout_giants() -> void:
-	_giants = _giants.filter(func(g: GiantSquadUnit) -> bool: return is_instance_valid(g))
+	_prune_giants()
 	var n := _giants.size()
 	if n == 0:
 		return

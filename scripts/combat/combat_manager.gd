@@ -14,6 +14,7 @@ signal squad_damaged
 signal boss_spawned(boss: ZombieUnit)
 signal boss_duel_started(boss: ZombieUnit)
 signal boss_defeated
+signal weapon_swap_offered(new_weapon_id: int)
 signal game_over(total_kills: int, wave_reached: int, run_gold: int)
 
 @export var base_fire_interval: float = 0.25
@@ -99,6 +100,7 @@ const Z_BUCKET_SIZE: float = 12.0
 const Z_BUCKET_COUNT: int = 10
 var _z_buckets: Array[Array] = []
 var _has_living_zombies_cache: bool = false
+var _alive_enemy_count_cache: int = 0
 var _soldier_pos_cache: Array[Vector3] = []
 
 static var _SINGLE_DIR: Array[Vector3] = [Vector3.FORWARD]
@@ -143,7 +145,7 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 	_gold_mult = gold_mult
 	_shoot_range = shoot_range
 	_fire_rate_mult = 1.0
-	_weapon_type = weapon_type
+	_weapon_type = 0 if weapon_type == 3 else clampi(weapon_type, 0, 5)
 
 	_perk_damage_mult = 1.0
 	_perk_fire_rate_mult = 1.0
@@ -181,6 +183,7 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 		bullet_pool.release_all()
 	if zombie_pool != null:
 		zombie_pool.release_all()
+	_alive_enemy_count_cache = 0
 
 	total_kills = 0
 	enemies_spawned_total = 0
@@ -212,6 +215,14 @@ func start_run(level_cfg: LevelConfig, damage_mult: float, gold_mult: float, sho
 	run_gold_changed.emit(run_gold)
 
 
+func set_weapon_type(weapon_type: int) -> void:
+	_weapon_type = 0 if weapon_type == 3 else clampi(weapon_type, 0, 5)
+
+
+func get_weapon_type() -> int:
+	return _weapon_type
+
+
 func stop_spawning() -> void:
 	is_spawning_enabled = false
 	if _spawner != null:
@@ -232,17 +243,13 @@ func stop_run(clear_world: bool = false) -> void:
 			bullet_pool.release_all()
 		if zombie_pool != null:
 			zombie_pool.release_all()
+		_alive_enemy_count_cache = 0
 
 
 func get_alive_enemy_count() -> int:
 	if zombie_pool == null:
 		return 0
-	var count := 0
-	for node in zombie_pool.get_active_nodes():
-		var z := node as ZombieUnit
-		if z != null and z.is_alive:
-			count += 1
-	return count
+	return _alive_enemy_count_cache
 
 
 func spawn_mini_boss() -> void:
@@ -285,6 +292,7 @@ func spawn_mini_boss() -> void:
 
 func _register_spawned_zombie(zombie: ZombieUnit) -> void:
 	enemies_spawned_total += 1
+	_alive_enemy_count_cache += 1
 	if not zombie.despawned.is_connected(_on_zombie_despawned):
 		zombie.despawned.connect(_on_zombie_despawned)
 	if not zombie.spitter_attack.is_connected(_on_spitter_attack):
@@ -920,7 +928,14 @@ func _trigger_chain_lightning(origin_zombie: ZombieUnit, center: Vector3, max_ch
 	if zombie_pool == null or max_chains <= 0 or chain_dmg <= 0.0 or _z_buckets.is_empty():
 		return
 
-	var candidates: Array = []
+	var k := mini(max_chains, 3)
+	var best_z0: ZombieUnit = null
+	var best_z1: ZombieUnit = null
+	var best_z2: ZombieUnit = null
+	var best_d0 := INF
+	var best_d1 := INF
+	var best_d2 := INF
+
 	var max_r := 6.5
 	var max_r_sq := max_r * max_r
 	var b_min := clampi(int((center.z - max_r - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
@@ -934,13 +949,26 @@ func _trigger_chain_lightning(origin_zombie: ZombieUnit, center: Vector3, max_ch
 			var dx := other.position.x - center.x
 			var dz := other.position.z - center.z
 			var d_sq := dx * dx + dz * dz
-			if d_sq <= max_r_sq:
-				candidates.append({"z": other, "d": d_sq})
+			if d_sq > max_r_sq:
+				continue
+			if d_sq < best_d0:
+				best_d2 = best_d1
+				best_z2 = best_z1
+				best_d1 = best_d0
+				best_z1 = best_z0
+				best_d0 = d_sq
+				best_z0 = other
+			elif d_sq < best_d1:
+				best_d2 = best_d1
+				best_z2 = best_z1
+				best_d1 = d_sq
+				best_z1 = other
+			elif d_sq < best_d2:
+				best_d2 = d_sq
+				best_z2 = other
 
-	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
-	var hit_cnt := mini(max_chains, candidates.size())
-	for ci in range(hit_cnt):
-		var target := candidates[ci]["z"] as ZombieUnit
+	for ci in range(k):
+		var target: ZombieUnit = best_z0 if ci == 0 else (best_z1 if ci == 1 else best_z2)
 		if target == null or not target.is_alive:
 			continue
 		FloatingPopup.spawn(self, target.position + Vector3(0.0, 1.1, 0.0), "⚡", Color(0.55, 0.85, 1.0, 1.0), 72)
@@ -1060,6 +1088,7 @@ func _handle_zombie_killed(zombie: ZombieUnit, explosion_depth: int = 0) -> void
 
 func _rebuild_z_buckets() -> void:
 	_has_living_zombies_cache = false
+	_alive_enemy_count_cache = 0
 	if _z_buckets.is_empty():
 		for _i in range(Z_BUCKET_COUNT):
 			_z_buckets.append([])
@@ -1079,6 +1108,7 @@ func _rebuild_z_buckets() -> void:
 			var b_idx := clampi(int((z_node.position.z - Z_BUCKET_MIN) / Z_BUCKET_SIZE), 0, Z_BUCKET_COUNT - 1)
 			_z_buckets[b_idx].append(z_node)
 			_has_living_zombies_cache = true
+			_alive_enemy_count_cache += 1
 
 
 func _resolve_bullet_collisions() -> void:
@@ -1402,9 +1432,11 @@ func _resolve_lane_object_interactions(delta: float) -> void:
 	if _spawner.has_method("resolve_squad_weapon_pickups"):
 		var picked_weapons := _spawner.resolve_squad_weapon_pickups(sx, sz, squad_half_w)
 		for wp in picked_weapons:
-			_weapon_type = clampi(wp.weapon_id, 0, 5)
-			var w_name := PowerUpCrate.get_weapon_short_name(_weapon_type)
-			FloatingPopup.spawn(self, wp.position, "BROŃ: %s!" % w_name, Color(0.75, 0.42, 1.0, 1.0), 96)
+			var offered_id := 0 if wp.weapon_id == 3 else clampi(wp.weapon_id, 0, 5)
+			if offered_id == _weapon_type:
+				FloatingPopup.spawn(self, wp.position, "TA SAMA BROŃ", Color(0.75, 0.85, 1.0, 1.0), 84)
+			else:
+				weapon_swap_offered.emit(offered_id)
 			if _audio != null:
 				_audio.play("powerup", -3.0, 0.08, 50)
 				_audio.vibrate(30)

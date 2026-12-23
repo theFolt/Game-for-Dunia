@@ -82,6 +82,8 @@ func is_endless_unlocked() -> bool:
 
 
 func is_weapon_unlocked(weapon_id: int) -> bool:
+	if weapon_id == 3:
+		return false
 	if dev_mode:
 		return weapon_id >= 0 and weapon_id <= 5
 	match weapon_id:
@@ -92,7 +94,7 @@ func is_weapon_unlocked(weapon_id: int) -> bool:
 		2:
 			return unlocked_level >= 10
 		3:
-			return unlocked_level >= 15
+			return false
 		4:
 			return unlocked_level >= 25
 		5:

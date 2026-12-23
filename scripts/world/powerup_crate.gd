@@ -125,6 +125,14 @@ static var _mat_wp_ring: StandardMaterial3D
 static var _mesh_specialist: CylinderMesh
 static var _mesh_chute: SphereMesh
 static var _mesh_ring_base: TorusMesh
+static var _mesh_unit_box: BoxMesh
+static var _mesh_unit_cyl: CylinderMesh
+static var _mesh_unit_sphere: SphereMesh
+static var _mesh_puddle_disc: CylinderMesh
+static var _mesh_frost_ring: TorusMesh
+static var _mesh_ice_shard: CylinderMesh
+static var _mesh_wp_coil: CylinderMesh
+static var _mesh_wp_muzzle: CylinderMesh
 
 
 func _ready() -> void:
@@ -199,6 +207,56 @@ static func _ensure_shared_materials() -> void:
 	_mesh_ring_base.outer_radius = 0.86
 	_mesh_ring_base.rings = 24
 	_mesh_ring_base.ring_segments = 10
+
+	_mesh_unit_box = BoxMesh.new()
+	_mesh_unit_box.size = Vector3.ONE
+
+	_mesh_unit_cyl = CylinderMesh.new()
+	_mesh_unit_cyl.top_radius = 0.5
+	_mesh_unit_cyl.bottom_radius = 0.5
+	_mesh_unit_cyl.height = 1.0
+	_mesh_unit_cyl.radial_segments = 12
+	_mesh_unit_cyl.rings = 1
+
+	_mesh_unit_sphere = SphereMesh.new()
+	_mesh_unit_sphere.radius = 0.5
+	_mesh_unit_sphere.height = 1.0
+	_mesh_unit_sphere.radial_segments = 10
+	_mesh_unit_sphere.rings = 6
+
+	_mesh_puddle_disc = CylinderMesh.new()
+	_mesh_puddle_disc.top_radius = 1.0
+	_mesh_puddle_disc.bottom_radius = 1.04
+	_mesh_puddle_disc.height = 0.04
+	_mesh_puddle_disc.radial_segments = 16
+	_mesh_puddle_disc.rings = 1
+
+	_mesh_frost_ring = TorusMesh.new()
+	_mesh_frost_ring.inner_radius = 1.24
+	_mesh_frost_ring.outer_radius = 1.44
+	_mesh_frost_ring.rings = 24
+	_mesh_frost_ring.ring_segments = 8
+
+	_mesh_ice_shard = CylinderMesh.new()
+	_mesh_ice_shard.top_radius = 0.0
+	_mesh_ice_shard.bottom_radius = 0.18
+	_mesh_ice_shard.height = 0.72
+	_mesh_ice_shard.radial_segments = 4
+	_mesh_ice_shard.rings = 1
+
+	_mesh_wp_coil = CylinderMesh.new()
+	_mesh_wp_coil.top_radius = 0.085
+	_mesh_wp_coil.bottom_radius = 0.105
+	_mesh_wp_coil.height = 0.44
+	_mesh_wp_coil.radial_segments = 12
+	_mesh_wp_coil.rings = 1
+
+	_mesh_wp_muzzle = CylinderMesh.new()
+	_mesh_wp_muzzle.top_radius = 0.15
+	_mesh_wp_muzzle.bottom_radius = 0.13
+	_mesh_wp_muzzle.height = 0.12
+	_mesh_wp_muzzle.radial_segments = 12
+	_mesh_wp_muzzle.rings = 1
 
 
 static func _make_crate_mat(col: Color) -> StandardMaterial3D:
@@ -298,7 +356,9 @@ func setup_biome_puddle(kind: PuddleKind, highway_speed: float) -> void:
 
 
 func setup_weapon_pickup(w_id: int, highway_speed: float) -> void:
-	weapon_id = clampi(w_id, 1, 5)
+	if w_id == 3:
+		w_id = 0
+	weapon_id = clampi(w_id, 0, 5)
 	setup(PowerUpType.WEAPON_PICKUP, highway_speed)
 
 
@@ -374,8 +434,10 @@ func _process(delta: float) -> void:
 	if _pulse_timer > 0.0:
 		_pulse_timer -= delta
 		scale = Vector3(1.10, 1.10, 1.10)
-	else:
+	elif not scale.is_equal_approx(Vector3.ONE):
 		scale = scale.lerp(Vector3.ONE, 1.0 - exp(-14.0 * delta))
+		if scale.is_equal_approx(Vector3.ONE):
+			scale = Vector3.ONE
 
 	if not collected:
 		_bob_phase += delta * 4.5
@@ -478,37 +540,27 @@ func _ensure_boost_group() -> void:
 	_boost_chevrons.clear()
 
 	# Translucent cyber-cyan pad
-	var pad_mesh := BoxMesh.new()
-	pad_mesh.size = Vector3(2.85, 0.04, 4.10)
-	_boost_pad_mesh = _add_part(_boost_group, pad_mesh, _mat_boost_pad, Vector3(0.0, 0.025, 0.0))
+	_boost_pad_mesh = _add_part(_boost_group, _mesh_unit_box, _mat_boost_pad, Vector3(0.0, 0.025, 0.0), Vector3.ZERO, Vector3(2.85, 0.04, 4.10))
 
 	# Glowing cyber-cyan / emerald track border rails
-	var rail_mesh := BoxMesh.new()
-	rail_mesh.size = Vector3(0.13, 0.14, 4.24)
-	_add_part(_boost_group, rail_mesh, _mat_boost_rail, Vector3(-1.45, 0.08, 0.0))
-	_add_part(_boost_group, rail_mesh, _mat_boost_rail, Vector3(1.45, 0.08, 0.0))
+	_add_part(_boost_group, _mesh_unit_box, _mat_boost_rail, Vector3(-1.45, 0.08, 0.0), Vector3.ZERO, Vector3(0.13, 0.14, 4.24))
+	_add_part(_boost_group, _mesh_unit_box, _mat_boost_rail, Vector3(1.45, 0.08, 0.0), Vector3.ZERO, Vector3(0.13, 0.14, 4.24))
 
-	var inner_rail_mesh := BoxMesh.new()
-	inner_rail_mesh.size = Vector3(0.06, 0.06, 4.10)
-	_add_part(_boost_group, inner_rail_mesh, _mat_boost_chevron, Vector3(-1.26, 0.045, 0.0))
-	_add_part(_boost_group, inner_rail_mesh, _mat_boost_chevron, Vector3(1.26, 0.045, 0.0))
+	_add_part(_boost_group, _mesh_unit_box, _mat_boost_chevron, Vector3(-1.26, 0.045, 0.0), Vector3.ZERO, Vector3(0.06, 0.06, 4.10))
+	_add_part(_boost_group, _mesh_unit_box, _mat_boost_chevron, Vector3(1.26, 0.045, 0.0), Vector3.ZERO, Vector3(0.06, 0.06, 4.10))
 
 	# End-cap rail pylons
-	var pylon_mesh := BoxMesh.new()
-	pylon_mesh.size = Vector3(0.20, 0.24, 0.20)
 	for sx in [-1.45, 1.45]:
 		for sz in [-2.05, 2.05]:
-			_add_part(_boost_group, pylon_mesh, _mat_boost_rail, Vector3(sx, 0.13, sz))
+			_add_part(_boost_group, _mesh_unit_box, _mat_boost_rail, Vector3(sx, 0.13, sz), Vector3.ZERO, Vector3(0.20, 0.24, 0.20))
 
 	# 3 animated/layered forward-pointing (-Z) 3D chevrons
-	var arm_mesh := BoxMesh.new()
-	arm_mesh.size = Vector3(0.95, 0.075, 0.20)
 	for z_pos in [1.18, 0.0, -1.18]:
 		var chev := Node3D.new()
 		chev.position = Vector3(0.0, 0.06, z_pos)
 		_boost_group.add_child(chev)
-		_add_part(chev, arm_mesh, _mat_boost_chevron, Vector3(-0.34, 0.0, 0.22), Vector3(0.0, 35.0, 0.0))
-		_add_part(chev, arm_mesh, _mat_boost_chevron, Vector3(0.34, 0.0, 0.22), Vector3(0.0, -35.0, 0.0))
+		_add_part(chev, _mesh_unit_box, _mat_boost_chevron, Vector3(-0.34, 0.0, 0.22), Vector3(0.0, 35.0, 0.0), Vector3(0.95, 0.075, 0.20))
+		_add_part(chev, _mesh_unit_box, _mat_boost_chevron, Vector3(0.34, 0.0, 0.22), Vector3(0.0, -35.0, 0.0), Vector3(0.95, 0.075, 0.20))
 		_boost_chevrons.append(chev)
 
 
@@ -549,44 +601,27 @@ func _ensure_puddle_group() -> void:
 		var sz: float = float(lobe["sz"])
 		var pos: Vector3 = lobe["pos"]
 
-		var rim_disc := CylinderMesh.new()
-		rim_disc.top_radius = r + 0.14
-		rim_disc.bottom_radius = r + 0.18
-		rim_disc.height = 0.03
-		rim_disc.radial_segments = 16
-		_add_part(_puddle_group, rim_disc, rim_mat, Vector3(pos.x, 0.018, pos.z), Vector3.ZERO, Vector3(sx, 1.0, sz))
-
-		var inner_disc := CylinderMesh.new()
-		inner_disc.top_radius = r
-		inner_disc.bottom_radius = r + 0.04
-		inner_disc.height = 0.045
-		inner_disc.radial_segments = 16
-		_add_part(_puddle_group, inner_disc, pool_mat, Vector3(pos.x, 0.038, pos.z), Vector3.ZERO, Vector3(sx, 1.0, sz))
+		var rim_r := r + 0.16
+		_add_part(_puddle_group, _mesh_puddle_disc, rim_mat, Vector3(pos.x, 0.018, pos.z), Vector3.ZERO, Vector3(rim_r * sx, 0.75, rim_r * sz))
+		_add_part(_puddle_group, _mesh_puddle_disc, pool_mat, Vector3(pos.x, 0.038, pos.z), Vector3.ZERO, Vector3(r * sx, 1.125, r * sz))
 
 	match puddle_kind:
 		PuddleKind.TOXIC:
-			var bubble_mesh := SphereMesh.new()
-			bubble_mesh.radius = 0.14
-			bubble_mesh.height = 0.28
-			bubble_mesh.radial_segments = 10
-			bubble_mesh.rings = 6
 			var bubble_coords := [
 				Vector2(-0.45, -0.75), Vector2(0.52, -0.45), Vector2(-0.12, 0.15),
 				Vector2(0.60, 0.65), Vector2(-0.62, 0.55), Vector2(0.18, -1.05), Vector2(-0.20, 1.02)
 			]
 			for i in range(bubble_coords.size()):
 				var bc: Vector2 = bubble_coords[i]
-				var bnode := _add_part(_puddle_group, bubble_mesh, _mat_toxic_bubble, Vector3(bc.x, 0.10, bc.y))
+				var bnode := _add_part(_puddle_group, _mesh_unit_sphere, _mat_toxic_bubble, Vector3(bc.x, 0.10, bc.y), Vector3.ZERO, Vector3.ONE * 0.28)
 				_toxic_bubbles.append({
 					"node": bnode,
 					"phase": float(i) / float(bubble_coords.size()),
 					"speed": 0.65 + float(i % 3) * 0.22,
-					"base_scale": 0.75 + float(i % 3) * 0.25,
+					"base_scale": (0.75 + float(i % 3) * 0.25) * 0.28,
 				})
 		PuddleKind.LAVA:
 			# Magma crust chunks
-			var crust_mesh := BoxMesh.new()
-			crust_mesh.size = Vector3(0.52, 0.09, 0.44)
 			var crust_spots := [
 				[Vector3(-0.45, 0.07, -0.55), Vector3(4.0, 22.0, -5.0), Vector3(1.1, 1.0, 0.9)],
 				[Vector3(0.50, 0.07, -0.20), Vector3(-6.0, -35.0, 4.0), Vector3(0.95, 1.1, 1.15)],
@@ -595,18 +630,17 @@ func _ensure_puddle_group() -> void:
 				[Vector3(-0.62, 0.068, 0.72), Vector3(5.0, -18.0, 4.0), Vector3(0.80, 1.0, 0.95)],
 			]
 			for cs in crust_spots:
-				_add_part(_puddle_group, crust_mesh, _mat_lava_crust, cs[0], cs[1], cs[2])
+				var c_scl: Vector3 = cs[2]
+				_add_part(_puddle_group, _mesh_unit_box, _mat_lava_crust, cs[0], cs[1], Vector3(0.52 * c_scl.x, 0.09 * c_scl.y, 0.44 * c_scl.z))
 
 			# Rising magma sparks
-			var spark_mesh := BoxMesh.new()
-			spark_mesh.size = Vector3(0.09, 0.14, 0.09)
 			var spark_coords := [
 				Vector2(-0.35, -0.60), Vector2(0.45, -0.30), Vector2(0.0, 0.10),
 				Vector2(-0.50, 0.60), Vector2(0.42, 0.72), Vector2(0.10, -0.95)
 			]
 			for i in range(spark_coords.size()):
 				var sc: Vector2 = spark_coords[i]
-				var snode := _add_part(_puddle_group, spark_mesh, _mat_lava_spark, Vector3(sc.x, 0.12, sc.y), Vector3(15.0, float(i) * 40.0, 10.0))
+				var snode := _add_part(_puddle_group, _mesh_unit_box, _mat_lava_spark, Vector3(sc.x, 0.12, sc.y), Vector3(15.0, float(i) * 40.0, 10.0), Vector3(0.09, 0.14, 0.09))
 				_lava_sparks.append({
 					"node": snode,
 					"base_x": sc.x,
@@ -616,19 +650,9 @@ func _ensure_puddle_group() -> void:
 				})
 		PuddleKind.ICE:
 			# Frost ring
-			var frost_ring := TorusMesh.new()
-			frost_ring.inner_radius = 1.24
-			frost_ring.outer_radius = 1.44
-			frost_ring.rings = 24
-			frost_ring.ring_segments = 8
-			_ice_ring_mesh = _add_part(_puddle_group, frost_ring, _mat_ice_rim, Vector3(0.0, 0.055, 0.0), Vector3.ZERO, Vector3(1.02, 0.55, 1.28))
+			_ice_ring_mesh = _add_part(_puddle_group, _mesh_frost_ring, _mat_ice_rim, Vector3(0.0, 0.055, 0.0), Vector3.ZERO, Vector3(1.02, 0.55, 1.28))
 
 			# Jagged translucent ice shards
-			var shard_mesh := CylinderMesh.new()
-			shard_mesh.top_radius = 0.0
-			shard_mesh.bottom_radius = 0.18
-			shard_mesh.height = 0.72
-			shard_mesh.radial_segments = 4
 			var shard_specs := [
 				[Vector3(-0.92, 0.26, -0.88), Vector3(-18.0, 20.0, 22.0), Vector3(0.9, 1.1, 0.9)],
 				[Vector3(0.88, 0.24, -0.75), Vector3(-15.0, -30.0, -24.0), Vector3(0.85, 0.95, 0.85)],
@@ -639,7 +663,7 @@ func _ensure_puddle_group() -> void:
 				[Vector3(0.28, 0.20, 0.12), Vector3(-10.0, 40.0, 14.0), Vector3(0.75, 0.75, 0.75)],
 			]
 			for sh in shard_specs:
-				_add_part(_puddle_group, shard_mesh, _mat_ice_shard, sh[0], sh[1], sh[2])
+				_add_part(_puddle_group, _mesh_ice_shard, _mat_ice_shard, sh[0], sh[1], sh[2])
 
 
 func _ensure_weapon_group() -> void:
@@ -647,12 +671,7 @@ func _ensure_weapon_group() -> void:
 		_weapon_group = Node3D.new()
 		add_child(_weapon_group)
 		_weapon_ring_mesh = _add_part(_weapon_group, _mesh_ring_base, _mat_wp_ring, Vector3(0.0, 0.06, 0.0), Vector3.ZERO, Vector3(1.0, 0.65, 1.0))
-		var disc_mesh := CylinderMesh.new()
-		disc_mesh.top_radius = 0.66
-		disc_mesh.bottom_radius = 0.66
-		disc_mesh.height = 0.02
-		disc_mesh.radial_segments = 20
-		_add_part(_weapon_group, disc_mesh, _mat_boost_pad, Vector3(0.0, 0.03, 0.0))
+		_add_part(_weapon_group, _mesh_puddle_disc, _mat_boost_pad, Vector3(0.0, 0.03, 0.0), Vector3.ZERO, Vector3(0.66, 0.5, 0.66))
 
 		_weapon_pivot = Node3D.new()
 		_weapon_pivot.position = Vector3(0.0, 0.88, 0.0)
@@ -668,131 +687,49 @@ func _ensure_weapon_group() -> void:
 	match weapon_id:
 		1:
 			# Strzelba: double-barrel shotgun
-			var stock := BoxMesh.new()
-			stock.size = Vector3(0.44, 0.16, 0.13)
-			_add_part(_weapon_pivot, stock, _mat_wp_wood, Vector3(-0.44, -0.08, 0.0), Vector3(0.0, 0.0, 14.0))
-			var receiver := BoxMesh.new()
-			receiver.size = Vector3(0.38, 0.18, 0.16)
-			_add_part(_weapon_pivot, receiver, _mat_wp_dark, Vector3(-0.10, 0.0, 0.0))
-			var barrel := CylinderMesh.new()
-			barrel.top_radius = 0.055
-			barrel.bottom_radius = 0.055
-			barrel.height = 0.86
-			barrel.radial_segments = 10
-			_add_part(_weapon_pivot, barrel, _mat_wp_metal, Vector3(0.40, 0.04, -0.058), Vector3(0.0, 0.0, 90.0))
-			_add_part(_weapon_pivot, barrel, _mat_wp_metal, Vector3(0.40, 0.04, 0.058), Vector3(0.0, 0.0, 90.0))
-			var forend := BoxMesh.new()
-			forend.size = Vector3(0.36, 0.10, 0.17)
-			_add_part(_weapon_pivot, forend, _mat_wp_wood, Vector3(0.28, -0.04, 0.0))
-			var tip := BoxMesh.new()
-			tip.size = Vector3(0.08, 0.06, 0.22)
-			_add_part(_weapon_pivot, tip, _mat_wp_glow_orange, Vector3(0.76, 0.04, 0.0))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_wood, Vector3(-0.44, -0.08, 0.0), Vector3(0.0, 0.0, 14.0), Vector3(0.44, 0.16, 0.13))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_dark, Vector3(-0.10, 0.0, 0.0), Vector3.ZERO, Vector3(0.38, 0.18, 0.16))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_metal, Vector3(0.40, 0.04, -0.058), Vector3(0.0, 0.0, 90.0), Vector3(0.11, 0.86, 0.11))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_metal, Vector3(0.40, 0.04, 0.058), Vector3(0.0, 0.0, 90.0), Vector3(0.11, 0.86, 0.11))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_wood, Vector3(0.28, -0.04, 0.0), Vector3.ZERO, Vector3(0.36, 0.10, 0.17))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_glow_orange, Vector3(0.76, 0.04, 0.0), Vector3.ZERO, Vector3(0.08, 0.06, 0.22))
 		2:
 			# Laser: glowing emitter + cooling fins
-			var body := BoxMesh.new()
-			body.size = Vector3(0.72, 0.22, 0.18)
-			_add_part(_weapon_pivot, body, _mat_wp_white, Vector3(-0.18, 0.0, 0.0))
-			var grip := BoxMesh.new()
-			grip.size = Vector3(0.14, 0.26, 0.12)
-			_add_part(_weapon_pivot, grip, _mat_wp_dark, Vector3(-0.34, -0.20, 0.0), Vector3(0.0, 0.0, 15.0))
-			var core := CylinderMesh.new()
-			core.top_radius = 0.065
-			core.bottom_radius = 0.065
-			core.height = 0.82
-			core.radial_segments = 12
-			_add_part(_weapon_pivot, core, _mat_wp_glow_cyan, Vector3(0.32, 0.02, 0.0), Vector3(0.0, 0.0, 90.0))
-			var fin := BoxMesh.new()
-			fin.size = Vector3(0.06, 0.30, 0.26)
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_white, Vector3(-0.18, 0.0, 0.0), Vector3.ZERO, Vector3(0.72, 0.22, 0.18))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_dark, Vector3(-0.34, -0.20, 0.0), Vector3(0.0, 0.0, 15.0), Vector3(0.14, 0.26, 0.12))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_glow_cyan, Vector3(0.32, 0.02, 0.0), Vector3(0.0, 0.0, 90.0), Vector3(0.13, 0.82, 0.13))
 			for fx in [0.10, 0.26, 0.42, 0.58]:
-				_add_part(_weapon_pivot, fin, _mat_wp_dark, Vector3(fx, 0.02, 0.0))
-			var tip := SphereMesh.new()
-			tip.radius = 0.095
-			tip.height = 0.19
-			_add_part(_weapon_pivot, tip, _mat_wp_glow_cyan, Vector3(0.74, 0.02, 0.0))
+				_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_dark, Vector3(fx, 0.02, 0.0), Vector3.ZERO, Vector3(0.06, 0.30, 0.26))
+			_add_part(_weapon_pivot, _mesh_unit_sphere, _mat_wp_glow_cyan, Vector3(0.74, 0.02, 0.0), Vector3.ZERO, Vector3(0.19, 0.19, 0.19))
 		3:
 			# Granatnik: revolving drum + wide muzzle
-			var frame := BoxMesh.new()
-			frame.size = Vector3(0.56, 0.18, 0.16)
-			_add_part(_weapon_pivot, frame, _mat_wp_olive, Vector3(-0.22, 0.02, 0.0))
-			var stock := BoxMesh.new()
-			stock.size = Vector3(0.34, 0.14, 0.12)
-			_add_part(_weapon_pivot, stock, _mat_wp_dark, Vector3(-0.56, -0.06, 0.0), Vector3(0.0, 0.0, 10.0))
-			var drum := CylinderMesh.new()
-			drum.top_radius = 0.22
-			drum.bottom_radius = 0.22
-			drum.height = 0.28
-			drum.radial_segments = 12
-			_add_part(_weapon_pivot, drum, _mat_wp_dark, Vector3(0.04, 0.02, 0.0), Vector3(0.0, 0.0, 90.0))
-			var barrel := CylinderMesh.new()
-			barrel.top_radius = 0.115
-			barrel.bottom_radius = 0.115
-			barrel.height = 0.48
-			barrel.radial_segments = 12
-			_add_part(_weapon_pivot, barrel, _mat_wp_metal, Vector3(0.42, 0.04, 0.0), Vector3(0.0, 0.0, 90.0))
-			var muzzle := CylinderMesh.new()
-			muzzle.top_radius = 0.15
-			muzzle.bottom_radius = 0.13
-			muzzle.height = 0.12
-			muzzle.radial_segments = 12
-			_add_part(_weapon_pivot, muzzle, _mat_wp_glow_orange, Vector3(0.68, 0.04, 0.0), Vector3(0.0, 0.0, 90.0))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_olive, Vector3(-0.22, 0.02, 0.0), Vector3.ZERO, Vector3(0.56, 0.18, 0.16))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_dark, Vector3(-0.56, -0.06, 0.0), Vector3(0.0, 0.0, 10.0), Vector3(0.34, 0.14, 0.12))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_dark, Vector3(0.04, 0.02, 0.0), Vector3(0.0, 0.0, 90.0), Vector3(0.44, 0.28, 0.44))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_metal, Vector3(0.42, 0.04, 0.0), Vector3(0.0, 0.0, 90.0), Vector3(0.23, 0.48, 0.23))
+			_add_part(_weapon_pivot, _mesh_wp_muzzle, _mat_wp_glow_orange, Vector3(0.68, 0.04, 0.0), Vector3(0.0, 0.0, 90.0))
 		4:
 			# Łuk Elektryczny: twin tesla coils + glowing arc core
-			var rail := BoxMesh.new()
-			rail.size = Vector3(0.86, 0.16, 0.22)
-			_add_part(_weapon_pivot, rail, _mat_wp_dark, Vector3(0.0, -0.06, 0.0))
-			var grip := BoxMesh.new()
-			grip.size = Vector3(0.14, 0.26, 0.12)
-			_add_part(_weapon_pivot, grip, _mat_wp_dark, Vector3(-0.36, -0.24, 0.0), Vector3(0.0, 0.0, 12.0))
-			var coil := CylinderMesh.new()
-			coil.top_radius = 0.085
-			coil.bottom_radius = 0.105
-			coil.height = 0.44
-			coil.radial_segments = 12
-			_add_part(_weapon_pivot, coil, _mat_wp_copper, Vector3(0.24, 0.14, -0.20), Vector3(-16.0, 0.0, -10.0))
-			_add_part(_weapon_pivot, coil, _mat_wp_copper, Vector3(0.24, 0.14, 0.20), Vector3(16.0, 0.0, -10.0))
-			var cap := SphereMesh.new()
-			cap.radius = 0.095
-			cap.height = 0.19
-			_add_part(_weapon_pivot, cap, _mat_wp_glow_cyan, Vector3(0.28, 0.36, -0.26))
-			_add_part(_weapon_pivot, cap, _mat_wp_glow_cyan, Vector3(0.28, 0.36, 0.26))
-			var arc_core := SphereMesh.new()
-			arc_core.radius = 0.15
-			arc_core.height = 0.30
-			_add_part(_weapon_pivot, arc_core, _mat_wp_glow_violet, Vector3(0.32, 0.26, 0.0))
-			var arc_bridge := BoxMesh.new()
-			arc_bridge.size = Vector3(0.06, 0.06, 0.50)
-			_add_part(_weapon_pivot, arc_bridge, _mat_wp_glow_cyan, Vector3(0.28, 0.35, 0.0))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_dark, Vector3(0.0, -0.06, 0.0), Vector3.ZERO, Vector3(0.86, 0.16, 0.22))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_dark, Vector3(-0.36, -0.24, 0.0), Vector3(0.0, 0.0, 12.0), Vector3(0.14, 0.26, 0.12))
+			_add_part(_weapon_pivot, _mesh_wp_coil, _mat_wp_copper, Vector3(0.24, 0.14, -0.20), Vector3(-16.0, 0.0, -10.0))
+			_add_part(_weapon_pivot, _mesh_wp_coil, _mat_wp_copper, Vector3(0.24, 0.14, 0.20), Vector3(16.0, 0.0, -10.0))
+			_add_part(_weapon_pivot, _mesh_unit_sphere, _mat_wp_glow_cyan, Vector3(0.28, 0.36, -0.26), Vector3.ZERO, Vector3(0.19, 0.19, 0.19))
+			_add_part(_weapon_pivot, _mesh_unit_sphere, _mat_wp_glow_cyan, Vector3(0.28, 0.36, 0.26), Vector3.ZERO, Vector3(0.19, 0.19, 0.19))
+			_add_part(_weapon_pivot, _mesh_unit_sphere, _mat_wp_glow_violet, Vector3(0.32, 0.26, 0.0), Vector3.ZERO, Vector3(0.30, 0.30, 0.30))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_glow_cyan, Vector3(0.28, 0.35, 0.0), Vector3.ZERO, Vector3(0.06, 0.06, 0.50))
 		5:
 			# Minigun: heavy housing + multi-barrel cluster
-			var housing := BoxMesh.new()
-			housing.size = Vector3(0.46, 0.30, 0.28)
-			_add_part(_weapon_pivot, housing, _mat_wp_dark, Vector3(-0.26, 0.04, 0.0))
-			var handle := BoxMesh.new()
-			handle.size = Vector3(0.24, 0.07, 0.20)
-			_add_part(_weapon_pivot, handle, _mat_wp_metal, Vector3(-0.24, 0.26, 0.0))
-			var ammo := CylinderMesh.new()
-			ammo.top_radius = 0.17
-			ammo.bottom_radius = 0.17
-			ammo.height = 0.26
-			ammo.radial_segments = 12
-			_add_part(_weapon_pivot, ammo, _mat_wp_olive, Vector3(-0.22, -0.20, 0.0))
-			var barrel := CylinderMesh.new()
-			barrel.top_radius = 0.032
-			barrel.bottom_radius = 0.032
-			barrel.height = 0.88
-			barrel.radial_segments = 8
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_dark, Vector3(-0.26, 0.04, 0.0), Vector3.ZERO, Vector3(0.46, 0.30, 0.28))
+			_add_part(_weapon_pivot, _mesh_unit_box, _mat_wp_metal, Vector3(-0.24, 0.26, 0.0), Vector3.ZERO, Vector3(0.24, 0.07, 0.20))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_olive, Vector3(-0.22, -0.20, 0.0), Vector3.ZERO, Vector3(0.34, 0.26, 0.34))
 			for i in range(6):
 				var ang := float(i) * (TAU / 6.0)
 				var by := 0.04 + sin(ang) * 0.105
 				var bz := cos(ang) * 0.105
-				_add_part(_weapon_pivot, barrel, _mat_wp_metal, Vector3(0.38, by, bz), Vector3(0.0, 0.0, 90.0))
-			var clamp := CylinderMesh.new()
-			clamp.top_radius = 0.145
-			clamp.bottom_radius = 0.145
-			clamp.height = 0.09
-			clamp.radial_segments = 12
-			_add_part(_weapon_pivot, clamp, _mat_wp_dark, Vector3(0.32, 0.04, 0.0), Vector3(0.0, 0.0, 90.0))
-			_add_part(_weapon_pivot, clamp, _mat_wp_glow_gold, Vector3(0.74, 0.04, 0.0), Vector3(0.0, 0.0, 90.0))
+				_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_metal, Vector3(0.38, by, bz), Vector3(0.0, 0.0, 90.0), Vector3(0.064, 0.88, 0.064))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_dark, Vector3(0.32, 0.04, 0.0), Vector3(0.0, 0.0, 90.0), Vector3(0.29, 0.09, 0.29))
+			_add_part(_weapon_pivot, _mesh_unit_cyl, _mat_wp_glow_gold, Vector3(0.74, 0.04, 0.0), Vector3(0.0, 0.0, 90.0), Vector3(0.29, 0.09, 0.29))
 
 
 func _refresh_visuals() -> void:

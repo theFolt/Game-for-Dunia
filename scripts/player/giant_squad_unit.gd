@@ -31,11 +31,18 @@ var _minigun_barrels: Node3D
 var _grenadier_node: Node3D
 var _laser_node: Node3D
 var _muzzle_flash: MeshInstance3D
-var _muzzle_mat: StandardMaterial3D
 var _shield_bubble: MeshInstance3D
-var _shield_mat: StandardMaterial3D
 
 static var _mats_ready: bool = false
+static var _unit_box: BoxMesh
+static var _unit_cylinder: CylinderMesh
+static var _shadow_mesh: CylinderMesh
+static var _beret_mesh: CylinderMesh
+static var _flash_mesh: SphereMesh
+static var _shield_mesh: SphereMesh
+static var _muzzle_mat: StandardMaterial3D
+static var _muzzle_mats: Array[StandardMaterial3D] = []
+static var _shield_mat: StandardMaterial3D
 static var _mat_vest_blue: StandardMaterial3D
 static var _mat_pants_blue: StandardMaterial3D
 static var _mat_beret_blue: StandardMaterial3D
@@ -143,16 +150,64 @@ static func _ensure_materials() -> void:
 	_mat_accent_laser.emission = Color(0.18, 0.88, 1.0, 1.0)
 	_mat_accent_laser.emission_energy_multiplier = 2.4
 
+	_unit_box = BoxMesh.new()
+	_unit_box.size = Vector3.ONE
+
+	_unit_cylinder = CylinderMesh.new()
+	_unit_cylinder.top_radius = 0.5
+	_unit_cylinder.bottom_radius = 0.5
+	_unit_cylinder.height = 1.0
+	_unit_cylinder.radial_segments = 12
+
+	_shadow_mesh = CylinderMesh.new()
+	_shadow_mesh.top_radius = 0.62
+	_shadow_mesh.bottom_radius = 0.62
+	_shadow_mesh.height = 0.02
+	_shadow_mesh.radial_segments = 16
+
+	_beret_mesh = CylinderMesh.new()
+	_beret_mesh.top_radius = 0.23
+	_beret_mesh.bottom_radius = 0.19
+	_beret_mesh.height = 0.12
+	_beret_mesh.radial_segments = 14
+
+	_flash_mesh = SphereMesh.new()
+	_flash_mesh.radius = 0.22
+	_flash_mesh.height = 0.44
+	_flash_mesh.radial_segments = 10
+	_flash_mesh.rings = 6
+
+	_shield_mesh = SphereMesh.new()
+	_shield_mesh.radius = 0.95
+	_shield_mesh.height = 1.90
+	_shield_mesh.radial_segments = 16
+	_shield_mesh.rings = 10
+
+	_muzzle_mats.clear()
+	for col: Color in [
+		Color(1.0, 0.85, 0.28, 0.95),
+		Color(1.0, 0.52, 0.18, 0.95),
+		Color(0.28, 0.95, 1.0, 0.95),
+	]:
+		var mm := StandardMaterial3D.new()
+		mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mm.albedo_color = col
+		_muzzle_mats.append(mm)
+	_muzzle_mat = _muzzle_mats[0]
+
+	_shield_mat = StandardMaterial3D.new()
+	_shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shield_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shield_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_shield_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_shield_mat.albedo_color = Color(0.18, 0.78, 1.0, 0.24)
+
 
 func _build_rig() -> void:
 	# Ground shadow disc
 	var shadow := MeshInstance3D.new()
-	var shadow_mesh := CylinderMesh.new()
-	shadow_mesh.top_radius = 0.62
-	shadow_mesh.bottom_radius = 0.62
-	shadow_mesh.height = 0.02
-	shadow_mesh.radial_segments = 16
-	shadow.mesh = shadow_mesh
+	shadow.mesh = _shadow_mesh
 	shadow.material_override = _mat_shadow
 	shadow.position = Vector3(0.0, 0.015, 0.0)
 	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -179,9 +234,9 @@ func _build_rig() -> void:
 	_add_box(_torso, Vector3(0.14, 0.12, 0.08), Vector3(-0.22, 0.06, -0.22), _mat_leather_dark)
 	_add_box(_torso, Vector3(0.14, 0.12, 0.08), Vector3(0.22, 0.06, -0.22), _mat_leather_dark)
 
-	# Blue sleeveless vest (main shadow caster for the giant)
+	# Blue sleeveless vest (shadows disabled for mobile performance)
 	var vest_mi := _add_box(_torso, Vector3(0.70, 0.52, 0.44), Vector3(0.0, 0.36, 0.0), _mat_vest_blue)
-	vest_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	vest_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Tanned muscular chest V-neck & thick neck/traps
 	_add_box(_torso, Vector3(0.26, 0.16, 0.06), Vector3(0.0, 0.54, -0.205), _mat_skin)
 	_add_box(_torso, Vector3(0.30, 0.14, 0.26), Vector3(0.0, 0.65, 0.0), _mat_skin)
@@ -210,18 +265,12 @@ func _build_rig() -> void:
 	beret.position = Vector3(0.03, 0.19, 0.0)
 	beret.rotation = Vector3(0.06, 0.0, -0.18)
 	head.add_child(beret)
-	var beret_mesh := CylinderMesh.new()
-	beret_mesh.top_radius = 0.23
-	beret_mesh.bottom_radius = 0.19
-	beret_mesh.height = 0.12
-	beret_mesh.radial_segments = 14
 	var beret_mi := MeshInstance3D.new()
-	beret_mi.mesh = beret_mesh
+	beret_mi.mesh = _beret_mesh
 	beret_mi.material_override = _mat_beret_blue
 	beret_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beret.add_child(beret_mi)
-	var beret_band := _add_cylinder(beret, 0.185, 0.03, Vector3(0.0, -0.055, 0.0), _mat_leather_dark)
-	beret_band.scale = Vector3(1.0, 1.0, 1.0)
+	_add_cylinder(beret, 0.185, 0.03, Vector3(0.0, -0.055, 0.0), _mat_leather_dark)
 	# Silver beret crest badge
 	_add_box(beret, Vector3(0.06, 0.06, 0.04), Vector3(-0.08, 0.0, -0.195), _mat_silver)
 
@@ -239,18 +288,8 @@ func _build_rig() -> void:
 	_build_weapons()
 
 	# Muzzle flash mesh at weapon tip (-Z)
-	_muzzle_mat = StandardMaterial3D.new()
-	_muzzle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_muzzle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_muzzle_mat.albedo_color = Color(1.0, 0.85, 0.28, 0.95)
-
 	_muzzle_flash = MeshInstance3D.new()
-	var flash_mesh := SphereMesh.new()
-	flash_mesh.radius = 0.22
-	flash_mesh.height = 0.44
-	flash_mesh.radial_segments = 10
-	flash_mesh.rings = 6
-	_muzzle_flash.mesh = flash_mesh
+	_muzzle_flash.mesh = _flash_mesh
 	_muzzle_flash.material_override = _muzzle_mat
 	_muzzle_flash.position = Vector3(0.0, 0.0, -0.82)
 	_muzzle_flash.scale = Vector3(0.95, 0.95, 1.65)
@@ -259,21 +298,9 @@ func _build_rig() -> void:
 	_weapon_pivot.add_child(_muzzle_flash)
 
 	# Translucent glowing cyan/blue ShieldBubble (radius ~0.95, centered at Y=0.95)
-	_shield_mat = StandardMaterial3D.new()
-	_shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shield_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_shield_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	_shield_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_shield_mat.albedo_color = Color(0.18, 0.78, 1.0, 0.24)
-
 	_shield_bubble = MeshInstance3D.new()
 	_shield_bubble.name = "ShieldBubble"
-	var shield_mesh := SphereMesh.new()
-	shield_mesh.radius = 0.95
-	shield_mesh.height = 1.90
-	shield_mesh.radial_segments = 24
-	shield_mesh.rings = 16
-	_shield_bubble.mesh = shield_mesh
+	_shield_bubble.mesh = _shield_mesh
 	_shield_bubble.material_override = _shield_mat
 	_shield_bubble.position = Vector3(0.0, 0.95, 0.0)
 	_shield_bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -382,9 +409,8 @@ func _build_weapons() -> void:
 
 func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
+	mi.mesh = _unit_box
+	mi.scale = size
 	mi.material_override = mat
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -394,12 +420,8 @@ func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> Mes
 
 func _add_cylinder(parent: Node3D, radius: float, height: float, pos: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = height
-	cm.radial_segments = 12
-	mi.mesh = cm
+	mi.mesh = _unit_cylinder
+	mi.scale = Vector3(radius * 2.0, height, radius * 2.0)
 	mi.material_override = mat
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -472,14 +494,9 @@ func _apply_archetype_visuals() -> void:
 	if _laser_node != null:
 		_laser_node.visible = (archetype == 2)
 
-	if _muzzle_mat != null:
-		match archetype:
-			1:
-				_muzzle_mat.albedo_color = Color(1.0, 0.52, 0.18, 0.95)
-			2:
-				_muzzle_mat.albedo_color = Color(0.28, 0.95, 1.0, 0.95)
-			_:
-				_muzzle_mat.albedo_color = Color(1.0, 0.85, 0.28, 0.95)
+	if _muzzle_flash != null and not _muzzle_mats.is_empty():
+		var idx := clampi(archetype, 0, _muzzle_mats.size() - 1)
+		_muzzle_flash.material_override = _muzzle_mats[idx]
 
 
 func _process(delta: float) -> void:
