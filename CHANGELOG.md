@@ -2,6 +2,9 @@
 
 > Zasada na przyszłość: przy każdym kolejnym wydaniu dopisz nową sekcję na górze tego pliku oraz w `scripts/core/patch_notes.gd` (`PatchNotes.ENTRIES`), aby ekran **Patch Notes** w Ustawieniach był zawsze aktualny.
 
+## v0.8.6-beta-hotfix
+- Naprawiono generowanie biomów w `InfiniteHighway.set_biome()` — usunięto filtr `position.z >= -95.0`, dzięki czemu dalsze segmenty autostrady nie zostają w poprzednim biomie (Zrujnowane Miasto) w tle ani na starcie poziomu.
+
 ## v0.8.6-beta
 - Zmniejszono knockback przeciwników (`0.012` Tank/Tarczownik, `0.025` pozostali) i całkowicie wyłączono go dla Bossów (`0.0`) w Endless i kampanii.
 - Wyłączono **Granatnik** (`weapon_id == 3`) ze spawnu, menu i zapisu ze względu na obciążenie urządzeń mobilnych.

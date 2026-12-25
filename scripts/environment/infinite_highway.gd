@@ -30,7 +30,7 @@ func set_biome(biome_id: int) -> void:
 		return
 	current_biome_id = target_biome
 	for segment in _segments:
-		if is_instance_valid(segment) and segment.position.z >= -95.0:
+		if is_instance_valid(segment):
 			segment.set_biome(current_biome_id)
 
 

@@ -5,6 +5,12 @@ extends RefCounted
 
 const ENTRIES: Array[Dictionary] = [
 	{
+		"version": "v0.8.6-beta-hotfix",
+		"notes": [
+			"Naprawiono generowanie biomów na dalszych segmentach autostrady (wszystkie segmenty aktualizują biom natychmiast po przełączeniu poziomu/biomu)",
+		],
+	},
+	{
 		"version": "v0.8.6-beta",
 		"notes": [
 			"Znacznie zmniejszono odrzut (knockback) wrogów i całkowicie wyłączono go dla Bossów w obu trybach",
